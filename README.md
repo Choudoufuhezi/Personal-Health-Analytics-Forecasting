@@ -40,7 +40,7 @@ I hope that what begins as an attempt to understand and address my own struggles
 
 I am designing Trajectory as a local-first web app for exploring personal health trends, saving forecasts, and comparing them with later measurements.
 
-**Project status** — Design stage. This repository currently contains the project overview and roadmap. There is no runnable application, demo dataset, or device integration yet.
+**Project status** — The v0.1.0 Personal Health Dashboard is in design. There is no runnable application, demo dataset, or device integration yet.
 
 ### Questions Trajectory Will Help Explore
 
@@ -81,11 +81,15 @@ The design keeps personal records in a local PostgreSQL database and separates t
 
 ## Technical Architecture
 
+The [system design](docs/architecture/SYSTEM_DESIGN.md) describes the local deployment and how personal and demo data stay separate. The [data flow](docs/architecture/DATA_FLOW.md) follows a measurement from import to forecast evaluation.
+
+See the [entity relationship diagrams](docs/database/ERD.md) for relationships and an example correction history, and the [data dictionary](docs/database/DATA_DICTIONARY.md) for field types, units and constraints.
+
 The proposed design for Trajectory uses a modular monolith with separate components for ingestion, analysis, forecasting, and the web interface.
 
 ```mermaid
 flowchart TD
-    Sources[Manual entries, files, and device APIs] --> Raw[Raw observations in PostgreSQL]
+    Sources[Manual entries, CSV, and synthetic data] --> Raw[Raw observations in PostgreSQL]
     Raw --> Transform[Validation and transformation with Python and dbt]
     Transform --> History[Analysis-ready history]
     History --> Models[Forecasting and evaluation]

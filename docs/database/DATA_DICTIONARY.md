@@ -1,0 +1,162 @@
+# Trajectory · Data dictionary
+
+**v0.1.0 proposal** · [ERD](ERD.md) · [Transformation rules](../architecture/DATA_FLOW.md)
+
+## Shared PostgreSQL conventions
+
+- Fields are required unless marked `?`. Null means unavailable. Zero is a recorded value where allowed. All identifiers are UUIDs. Each table has `id uuid` as its primary key unless an alternate primary key is stated.
+- Every table has `created_at timestamptz` set by the server. Mutable tables also have `updated_at timestamptz` maintained on each change. Use UTC instants, IANA zone names and local calendar dates. Reject non-finite numerics.
+- All tables except `app.users` include `user_id uuid` referencing `app.users.id`. For each single-column parent key add a unique constraint on `(user_id, key)` where needed. Include `user_id` in every child foreign key and in scoped unique constraints below. A parent ID from another user must fail even if it exists.
+- Use restrictive foreign keys. Ordinary edits append revisions. Explicit permanent erasure follows the [purge policy](../architecture/SYSTEM_DESIGN.md). Index referencing columns unless already covered by a leading index prefix.
+
+## Identity and ingestion
+
+### app.users
+
+One local identity. Only the common ID and creation time are needed. Provision a separate identity in each database. No login credentials in this table.
+
+### app.user_profiles
+
+One mutable profile per user. Primary key `user_id`.
+
+| Field | Type | Meaning and checks |
+| --- | --- | --- |
+| display_name | text? | Optional local label |
+| timezone | text | Valid IANA name, default America/Vancouver |
+| height_cm | numeric(6,2)? | Positive height in centimetres |
+| hide_weight | boolean | Default false, suppress weight and BMI in the UI |
+
+### app.data_sources
+
+One mutable logical stream per user. Unique `(user_id, source_key)`.
+
+| Field | Type | Meaning and checks |
+| --- | --- | --- |
+| source_key | text | Stable nonempty stream key, independent of filename |
+| kind | text | manual, csv or synthetic |
+| priority | integer | Nonnegative, smaller wins for overlapping daily activity |
+| label | text | Nonempty display name |
+
+### raw.ingestion_runs
+
+One mutable submission per source. Unique `(user_id, source_id, request_key)`. Also expose unique `(user_id, source_id, id)` for the child link.
+
+| Field | Type | Meaning and checks |
+| --- | --- | --- |
+| source_id | uuid | References app.data_sources |
+| request_key | text | Client retry key for a form or digest of file bytes and import settings |
+| status | text | running, complete, partial or failed |
+| finished_at | timestamptz? | Present exactly for terminal states, at or after creation |
+
+### raw.source_records
+
+One immutable accepted revision. Unique `(user_id, source_id, kind, event_key, revision)`. Index `(user_id, created_at)` for historical reads.
+
+| Field | Type | Meaning and checks |
+| --- | --- | --- |
+| source_id, run_id | uuid each | Together with user_id reference raw.ingestion_runs by source and ID |
+| kind | text | body, activity or sleep |
+| event_key | text | Stable source event identifier, retained through edits |
+| revision | integer | Starts at 1 and increments by one within an event |
+| operation | text | upsert or delete |
+| zone | text | IANA zone at capture, retained on corrections unless explicitly fixed |
+| payload | jsonb? | Allowlisted original fields and units for an upsert, null for delete |
+| quality | text | accepted or suspect. Exclude suspect rows from summaries and models |
+
+### raw.quality_events
+
+One immutable issue per submission, row and rule occurrence. Multiple issues can apply to a row.
+
+| Field | Type | Meaning and checks |
+| --- | --- | --- |
+| run_id | uuid | References raw.ingestion_runs |
+| row_number | integer? | Positive CSV data row number, null for submission-level issues or forms |
+| code | text | Stable rule name such as missing_unit or duplicate |
+| severity | text | info, warning or error |
+| field_name | text? | Allowlisted column name. Never copy a rejected value here |
+
+## Typed observations
+
+Each table below uses `record_id uuid` as its primary key referencing `raw.source_records.id`. These rows are immutable. The [ERD](ERD.md) specifies the child constraint.
+
+### app.body_measurements
+
+One measurement session per revision. Require at least one numeric measurement. Index `(user_id, measured_at)`.
+
+| Field | Type | Meaning and checks |
+| --- | --- | --- |
+| measured_at | timestamptz | Instant of measurement |
+| weight_kg | numeric(7,3)? | Positive body weight in kg |
+| body_fat_pct | numeric(5,2)? | Percentage from 0 through 100 |
+| lean_mass_kg | numeric(7,3)? | Positive lean mass in kg |
+| skeletal_muscle_kg | numeric(7,3)? | Positive skeletal muscle mass in kg, never inferred from lean mass |
+| waist_cm | numeric(6,2)? | Positive circumference in cm |
+| methods | jsonb | Exactly one entry per present metric, each measured, estimated or unknown |
+
+### app.activity_daily
+
+One source's totals for one local day. Use the ISO date as event key. Require at least one metric. Index `(user_id, local_date)`.
+
+| Field | Type | Meaning and checks |
+| --- | --- | --- |
+| local_date | date | Source reporting day |
+| steps | integer? | Nonnegative count |
+| distance_m | numeric(12,2)? | Nonnegative metres |
+| active_seconds | integer? | Nonnegative, at most the actual local day length |
+| energy_kcal | numeric(10,2)? | Nonnegative estimated total daily expenditure in kcal |
+
+### app.sleep_sessions
+
+One sleep interval, including naps. Index `(user_id, ended_at)`.
+
+| Field | Type | Meaning and checks |
+| --- | --- | --- |
+| started_at, ended_at | timestamptz each | End strictly after start |
+| asleep_seconds | integer? | Nonnegative, at most elapsed seconds. Missing when only time in bed is known |
+
+## Forecasting
+
+The four tables below are append-only. Each run targets the daily median of measured body weight in kg.
+
+### forecasting.forecast_runs
+
+One attempt for one weight model and forecast origin. Index `(user_id, cutoff_at)`.
+
+| Field | Type | Meaning and checks |
+| --- | --- | --- |
+| model_version | text | Immutable algorithm and code version identifier |
+| cutoff_at | timestamptz | Latest information permitted, no later than creation |
+| zone | text | Reporting zone frozen for the origin date |
+| mode | text | live or backtest |
+| status | text | ready or insufficient |
+| specification | jsonb | Versioned parameters, requested horizons, feature values, daily aggregation version, assumptions, quality summary and limitations |
+| reason | text? | Required for insufficient data, otherwise null |
+
+### forecasting.forecast_inputs
+
+One selected body revision per run. Composite primary key `(run_id, record_id)`. Both UUIDs reference `forecasting.forecast_runs` and `app.body_measurements` respectively, with owner checks. Use the source revision to recover the measurement method and time.
+
+### forecasting.forecast_points
+
+One prediction per horizon per ready run. Unique `(user_id, run_id, horizon_days)`. Index `(user_id, target_date)`.
+
+| Field | Type | Meaning and checks |
+| --- | --- | --- |
+| run_id | uuid | References forecasting.forecast_runs |
+| horizon_days | integer | One of 7, 30, 90, 180, subject to eligibility |
+| target_date | date | Local cutoff date plus horizon_days |
+| predicted_kg | numeric(9,4) | Positive predicted daily weight |
+| lower_kg, upper_kg | numeric(9,4)? each | Both absent or positive and ordered around predicted_kg |
+| interval_level | numeric(5,4)? | Required exactly when bounds exist, strictly between 0 and 1 |
+
+### forecasting.forecast_evaluations
+
+One scoring snapshot per point and actual-data cutoff. Unique `(user_id, point_id, actual_as_of)`.
+
+| Field | Type | Meaning and checks |
+| --- | --- | --- |
+| point_id | uuid | References forecasting.forecast_points |
+| actual_as_of | timestamptz | Data snapshot after target day closes, no later than creation |
+| actual_kg | numeric(9,4)? | Positive daily median, null if missing or later withdrawn |
+
+Validate run status, inputs, target dates and scoring cutoffs in the same service transaction as the writes. Derive errors from the frozen prediction and actual. The latest null snapshot removes a point from current metrics without erasing earlier scores.
