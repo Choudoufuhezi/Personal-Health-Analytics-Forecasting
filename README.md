@@ -1,10 +1,48 @@
-# Personal-Health-Analytics-Forecasting
+# Trajectory
 
-A planned local-first web app for exploring personal health trends and testing how well they predict future measurements.
+## Project Intention
+
+I have been struggling with obesity for quite some time. Over the years, I have made several attempts to lose weight. What I have found hardest is sustaining the changes in my behaviour long enough to reach my goals.
+
+What fascinates and frustrates me most is the gap between what I understand about the consequences of my behaviour and the decisions I actually make.
+
+There have been countless times when I craved food even though I felt little or no physical hunger. I imagined how satisfying it would be to eat and how much more relaxed I would feel afterwards. The experience rarely lived up to that expectation. Sometimes I ended up physically uncomfortable and slept poorly. Yet the next time I had a craving, I found myself looking forward to that same feeling of satisfaction.
+
+With my academic background in psychology and data science, I became increasingly curious about that gap. What kind of feedback actually changes the decisions I make in the moment?
+
+One thing I have noticed about myself is how strongly I respond to numbers. I see this most clearly in the way I manage my money. When I can see where I stand financially, track my spending, and project where I am headed if I keep spending at the same rate, it changes what I choose to buy today.
+
+I started wondering whether seeing a similar projection of my own health might change the choices I make about food and activity.
+
+### My Hypothesis
+
+The immediate rewards associated with certain behaviours are often tangible and readily accessible, while their long-term consequences can feel abstract and distant.
+
+**My hypothesis is that making the potential long-term consequences of present behaviours more visible, quantifiable, and personally relevant may help individuals make more informed and sustainable decisions.**
+
+I already know that my habits can affect my long-term health. Would it feel different to see how my own health indicators might change over the next three, six, or twelve months? I imagine looking at a projection based on my own history and being able to see how much uncertainty surrounds it.
+
+I want to find out whether bringing those possible futures a little closer can influence the decisions I make each day.
+
+### Why Trajectory?
+
+Trajectory is my attempt to investigate this hypothesis through behavioural psychology, data engineering, statistical modelling, and software development.
+
+I will be the first participant in this ongoing personal experiment. I want to keep asking two questions as I use Trajectory. How well did the forecasts match what actually happened? And did seeing them change anything about the choices I made?
+
+I also recognise that obesity is a complex condition shaped by biological, psychological, environmental, and socioeconomic factors. Quantitative feedback may help some people while creating anxiety or encouraging unhealthy patterns of behaviour in others. I intend to take that risk seriously throughout the development of this project.
+
+I hope that what begins as an attempt to understand and address my own struggles can eventually become something useful to others who share similar experiences.
+
+**I do not know whether my hypothesis will hold. That is precisely why I am building this project.**
+
+## Project Overview
+
+I am designing Trajectory as a local-first web app for exploring personal health trends, saving forecasts, and comparing them with later measurements.
 
 **Project status** — Design stage. This repository currently contains the project overview and roadmap. There is no runnable application, demo dataset, or device integration yet.
 
-## What the app will help you answer
+### Questions Trajectory Will Help Explore
 
 - How do my recent activity, sleep, and body measurements compare with my usual range?
 - Which changes have persisted over weeks or months?
@@ -41,9 +79,9 @@ Activity and sleep duration are the next forecasting targets. Body composition f
 
 The design keeps personal records in a local PostgreSQL database and separates them from demo data. External services, including cloud-based photo analysis, may require sending data off the device. The app should explain what would be shared before a user enables those features. Keep personal exports, photos, and credentials out of version control.
 
-## Proposed architecture
+## Technical Architecture
 
-The application will use a modular monolith with separate components for ingestion, analysis, forecasting, and the web interface.
+The proposed design for Trajectory uses a modular monolith with separate components for ingestion, analysis, forecasting, and the web interface.
 
 ```mermaid
 flowchart TD
