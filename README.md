@@ -40,7 +40,7 @@ I hope that what begins as an attempt to understand and address my own struggles
 
 I am designing Trajectory as a local-first web app for exploring personal health trends, saving forecasts, and comparing them with later measurements.
 
-**Project status** — v0.0.1 runs a local FastAPI backend and two PostgreSQL databases. It includes profile settings and a fictional year of body, activity and sleep observations. The dashboard, measurement editor, forecasting and external integrations remain planned.
+**Project status** — v0.0.2 supports manual body measurements and CSV imports through a local FastAPI backend. PostgreSQL stores demo and personal records in separate databases. A fictional year of body, activity and sleep observations is included. The dashboard, forecasting and external integrations remain planned.
 
 ### Run the backend
 
@@ -52,6 +52,8 @@ docker compose up -d --build --wait
 ```
 
 Open [Swagger UI](http://127.0.0.1:8000/docs) or check [database status](http://127.0.0.1:8000/api/v1/status). The setup script creates local credentials once. Keep `.env` private. Run `docker compose down` to stop the containers and retain the database volume.
+
+Try the [body measurement and CSV examples](docs/api/BODY_MEASUREMENTS.md) or [browse the latest demo measurements](http://127.0.0.1:8000/api/v1/body-measurements?dataset=demo&limit=5). Deleting an observation hides it from current results and retains its revision history.
 
 See [local setup and tests](docs/development/SETUP.md), [API contracts](docs/api/API_CONTRACTS.md) and [development progress](docs/development/PROGRESS.md).
 

@@ -5,9 +5,10 @@ from sqlalchemy.exc import SQLAlchemyError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.db import Dataset, check_identity, engine
+from app.measurements.routes import router as measurements_router
 from app.profiles import router as profile_router
 
-app = FastAPI(title="Trajectory", version="0.0.1", redoc_url=None)
+app = FastAPI(title="Trajectory", version="0.0.2", redoc_url=None)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
 
 
@@ -44,3 +45,4 @@ def status():
 
 
 app.include_router(profile_router)
+app.include_router(measurements_router)

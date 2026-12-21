@@ -35,7 +35,7 @@
 
 ## Proposed internal interface boundaries
 
-These paths are design candidates. They do not authorize live requests or imply a working FastAPI service.
+The [v0.0.2 local API](../api/BODY_MEASUREMENTS.md) now supports body entry, CSV import and CSV report retrieval. Google sync, Apple Health import and meal analysis remain proposals.
 
 | Local route | Responsibility |
 | --- | --- |

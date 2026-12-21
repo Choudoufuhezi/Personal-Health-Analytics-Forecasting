@@ -1,4 +1,4 @@
-# Local HTTP API · v0.0.1
+# Local HTTP API · v0.0.2
 
 Base URL is `http://127.0.0.1:8000` by default. See the running [OpenAPI schema](http://127.0.0.1:8000/openapi.json) for the full request types.
 
@@ -22,4 +22,4 @@ Example replacement body for the demo profile
 
 The result includes the dataset and represents a decimal height as a JSON string. Missing fields reset to null name, Vancouver timezone, null height and visible weight. Use an IANA timezone and a positive height with at most two decimal places. Unknown fields, including owner IDs, fail validation with 422. Invalid hosts return 400 and mismatched browser origins return 403. Database errors return 503 without query details.
 
-[Proposed input routes](../integrations/INPUT_SOURCES.md) are outside the current API.
+See [body measurements and CSV](BODY_MEASUREMENTS.md) for the seven additional operations, request examples, idempotent retries and revision checks. External integrations remain planned.

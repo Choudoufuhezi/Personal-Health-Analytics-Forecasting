@@ -1,4 +1,4 @@
-# Local development · v0.0.1
+# Local development · v0.0.2
 
 Install Docker with Compose v2 or later in Linux container mode and Python 3.10+ for local credential generation. The image supplies Python 3.12, uv and PostgreSQL runs in a separate container. No host PostgreSQL, Google account or paid API is required.
 

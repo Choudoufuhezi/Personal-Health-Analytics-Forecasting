@@ -50,9 +50,16 @@ def test_seed_is_repeatable_and_guarded(db):
     original = db.scalar(select(func.count()).select_from(records))
     seed_demo(db, owner)
     assert original == db.scalar(select(func.count()).select_from(records))
-    assert db.scalar(select(func.count()).select_from(activity)) == 360
-    assert 250 < db.scalar(select(func.count()).select_from(body)) < 365
-    assert 250 < db.scalar(select(func.count()).select_from(sleep)) < 365
+    # User edits and CSV imports can coexist with the original synthetic rows.
+    for table, expected in ((activity, 360), (body, 312), (sleep, 340)):
+        count = (
+            select(func.count())
+            .select_from(table)
+            .join(records, table.c.record_id == records.c.id)
+            .join(sources, sources.c.id == records.c.source_id)
+            .where(sources.c.source_key == "demo-v1", records.c.revision == 1)
+        )
+        assert db.scalar(count) == expected
 
 
 def test_cross_owner_reference(db):

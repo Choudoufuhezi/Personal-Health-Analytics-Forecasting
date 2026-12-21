@@ -1,33 +1,8 @@
-from contextlib import nullcontext
-
 import pytest
-from httpx import ASGITransport, AsyncClient
-
-from app import main, profiles
 
 PROFILE = "/api/v1/profile"
 DEMO_PROFILE = PROFILE + "?dataset=demo"
 pytestmark = pytest.mark.anyio
-
-
-@pytest.fixture
-def anyio_backend():
-    return "asyncio"
-
-
-@pytest.fixture
-async def client(db, monkeypatch):
-    class TestStore:
-        def connect(self):
-            return nullcontext(db)
-
-        begin = connect
-
-    monkeypatch.setattr(profiles, "engine", lambda dataset: TestStore())
-    async with AsyncClient(
-        transport=ASGITransport(app=main.app), base_url="http://localhost"
-    ) as session:
-        yield session
 
 
 async def test_liveness(client):

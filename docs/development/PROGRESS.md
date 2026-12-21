@@ -1,5 +1,15 @@
 # Development progress
 
+## v0.0.2 · Measurement entry and CSV ingestion
+
+The [measurement API](../api/BODY_MEASUREMENTS.md) supports listing, reading, creating, replacing and deleting observations plus CSV submission and report retrieval. It reuses revision 0001. No migration or dependency changes were needed.
+
+The [routes](../../apps/backend/app/measurements/routes.py) select the dataset. [Models](../../apps/backend/app/measurements/models.py) validate units and normalize timestamps. [Storage](../../apps/backend/app/measurements/store.py) serializes writes per local profile and preserves prior revisions. The [CSV importer](../../apps/backend/app/measurements/csv_import.py) shares these checks.
+
+Compose validation, Ruff, formatting, mypy and all 30 tests passed locally. The rebuilt service returned version 0.0.2 and served Swagger and demo observations. Write tests used PostgreSQL transactions rolled back after each test.
+
+**Limits** — Only body measurements support writes. CSV import is synchronous, metric-only and limited to 1,000 rows and 1 MiB. Unexpected database errors roll back the run. Deletion preserves history. Authentication, permanent erasure and backups remain pending. Next up is v0.0.3 with dbt and daily analytical views.
+
 ## v0.0.1 · Infrastructure and database foundation
 
 Local Compose services, a locked Python 3.12 environment, Alembic revision 0001, demo-only synthetic generation and four [API operations](../api/API_CONTRACTS.md) are implemented. PostgreSQL has five project schemas and thirteen tables per database. The staging and analytics schemas are reserved for dbt.
@@ -20,5 +30,5 @@ After the refactor, Ruff, mypy and 15 tests passed in rebuilt Compose containers
 
 - Local, single-user development only. Separate owner roles limit cross-database connections, but the API process holds both credentials. Authentication, encrypted backups, permanent erasure and export are pending. Keep real records out until those controls are reviewed.
 - The schema preserves revisions and rejects changes to history. Forecast eligibility, as-of checks and score validation belong to future services. Demo dates are fixed while ingestion timestamps reflect actual insertion.
-- Next implement manual body entry, correction and tombstone deletion with idempotent request keys and CSV validation. Then add dbt views, dashboard charts and baseline evaluation.
+- Manual entry, corrections, deletion revisions and CSV validation shipped locally in v0.0.2.
 - Device access, meal photography, external OAuth, the frontend and forecast computation have no live implementation.
