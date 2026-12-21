@@ -1,5 +1,9 @@
 # Development progress
 
+## Dashboard design study
+
+The [design system](../../design-system/trajectory/MASTER.md) includes light and dark tokens and a [local preview](../../design-system/trajectory/preview.html). Open the HTML file directly in a browser. The chart uses fictional June measurements and a fixed scale. API integration, forecasts and a production dashboard remain future work.
+
 ## v0.0.3 - dbt and analytical data marts
 
 The [analytics layer](../analytics/ANALYTICS.md) adds 12 views per database, four read endpoints and a separate locked dbt environment. No physical schema change was needed. Compose runs migrations, demo seeding and both dbt builds before API startup.

@@ -1,0 +1,81 @@
+* { box-sizing: border-box }
+body {
+  margin: 0;
+  background: var(--canvas);
+  color: var(--ink);
+  font: 1rem/1.5 var(--sans);
+  font-variant-numeric: tabular-nums;
+}
+.wrap { width: min(1160px, 92%); margin: auto }
+header { background: var(--surface); border-bottom: 1px solid var(--rule); padding: 16px 0 }
+.row, .brand, button, .legend, .legend span, .ranges {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.row { justify-content: space-between; flex-wrap: wrap }
+.brand { font-size: 1.35rem; font-weight: 700; letter-spacing: -.04em }
+button {
+  font: 600 .875rem var(--sans);
+  min-height: 44px;
+  min-width: 44px;
+  background: transparent;
+  border: none;
+  color: var(--secondary);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+  justify-content: center;
+  transition: background-color var(--speed), color var(--speed);
+}
+button:hover { background: var(--tint); color: var(--trend) }
+button[aria-pressed=true] { color: var(--on-action); background: var(--action) }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px }
+#theme { padding: 0 12px; border: 1px solid var(--rule) }
+.intro { margin: 32px 0 20px }
+h1, h2, h3 { margin: 0; letter-spacing: -.035em; line-height: 1.2 }
+h1, h3 { font-size: 2rem }
+h2 { font-size: 1.25rem }
+.heading, h3 { margin: 32px 0 16px }
+.grid { display: grid; grid-template-columns: 2fr 1fr; gap: var(--space-6); margin-bottom: 32px }
+section, .chip {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-panel);
+  padding: clamp(16px, 2vw, 28px);
+  min-width: 0;
+}
+p, .unit, .legend, code { font-size: .875rem; color: var(--secondary); margin: 12px 0 0 }
+.badge { background: var(--tint); color: var(--trend); padding: 6px 12px; border-radius: 24px; width: fit-content; font: 600 .8125rem var(--sans) }
+.ranges { background: var(--canvas); padding: 4px; border-radius: 14px }
+.number { font-size: 1.25rem; color: var(--secondary); margin-top: 12px }
+strong { font-size: 3rem; line-height: 1.1; color: var(--ink); letter-spacing: -.045em }
+#summary { margin-top: 4px }
+#plot { width: 100%; height: 236px; display: block; margin: 14px 0; font-size: 12px; fill: var(--secondary) }
+.legend { flex-wrap: wrap; column-gap: 24px }
+i { width: 22px; height: 3px; background: var(--trend) }
+span + span i { width: 8px; height: 8px; border-radius: 50%; background: var(--point) }
+.scroll { max-height: 360px; overflow: auto; margin-top: 16px }
+table { width: 100%; border-collapse: collapse; font-size: .875rem; text-align: right }
+th, td { height: 45px; border-bottom: 1px solid var(--rule) }
+thead th { background: var(--surface); position: sticky; top: 0; color: var(--secondary); font-weight: 500 }
+th:first-child { text-align: left }
+tbody th { font-weight: 500 }
+tbody td:last-child { color: var(--trend); font-weight: 600 }
+tbody tr:hover { background: var(--tint) }
+#swatches { display: grid; grid-template-columns: repeat(6,1fr); gap: 12px; margin-bottom: 24px }
+.chip { padding: 10px; border-radius: 14px; font-weight: 600 }
+.chip div { height: 64px; border-radius: 8px; margin-bottom: 8px }
+code { display: block; font-family: var(--mono); font-weight: 400; margin-top: 4px }
+.error { color: var(--error) }
+.forecast { color: var(--estimate) }
+.forecast::before { content: ""; display: inline-block; width: 32px; border-top: 2px dashed; margin: 0 8px 4px 0 }
+@media (max-width: 960px) {
+  .grid { grid-template-columns: 1fr; gap: 16px }
+  #swatches { grid-template-columns: repeat(3, 1fr) }
+}
+@media (max-width: 540px) {
+  #swatches { grid-template-columns: repeat(2, 1fr) }
+  h1 { font-size: 1.6rem }
+  .intro { margin: 20px 0 }
+  .brand { font-size: 1.125rem }
+}
