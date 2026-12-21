@@ -2,7 +2,7 @@
 
 **v0.1.0 proposal** · [ERD](ERD.md) · [Transformation rules](../architecture/DATA_FLOW.md)
 
-Revision 0001 implements the physical tables in [SQLAlchemy Core](../../apps/backend/app/schema_v1.py). Cross-record forecast rules below describe future service validation. History triggers currently reject updates and deletes. A dedicated permanent erasure workflow has yet to be implemented.
+Revision 0002 adds [daily nutrition](#appnutrition_daily). Revision 0001 implements the original tables in [SQLAlchemy Core](../../apps/backend/app/schema_v1.py). Cross-record forecast rules below describe future service validation. History triggers currently reject updates and deletes. A dedicated permanent erasure workflow has yet to be implemented.
 
 ## Analytical views
 
@@ -61,7 +61,7 @@ One immutable accepted revision. Unique `(user_id, source_id, kind, event_key, r
 | Field | Type | Meaning and checks |
 | --- | --- | --- |
 | source_id, run_id | uuid each | Together with user_id reference raw.ingestion_runs by source and ID |
-| kind | text | body, activity or sleep |
+| kind | text | body, activity, nutrition or sleep |
 | event_key | text | Stable source event identifier, retained through edits |
 | revision | integer | Starts at 1 and increments by one within an event |
 | operation | text | upsert or delete |
@@ -98,6 +98,21 @@ One measurement session per revision. Require at least one numeric measurement. 
 | skeletal_muscle_kg | numeric(7,3)? | Positive skeletal muscle mass in kg, never inferred from lean mass |
 | waist_cm | numeric(6,2)? | Positive circumference in cm |
 | methods | jsonb | Exactly one entry per present metric, each measured, estimated or unknown |
+
+### app.nutrition_daily
+
+[Migration 0002](../../apps/backend/migrations/versions/0002_nutrition.py) adds one immutable row per nutrition upsert. The event key is the ISO local date. A partial unique index on raw.source_records prevents parallel nutrition streams for a single owner and date. A deferred trigger checks the child type and date. Deletions have no typed row.
+
+| Field | Type | Meaning and checks |
+| --- | --- | --- |
+| record_id, user_id | uuid each | Revision primary key and owner, jointly reference raw.source_records |
+| created_at | timestamptz | Database insertion time |
+| local_date | date | Day in the raw revision's capture zone |
+| energy_intake_kcal | numeric(10,2)? | Total intake in kcal |
+| protein_g, carbohydrate_g, fat_g | numeric(10,2)? each | Independent daily totals in grams |
+| reported_expenditure_kcal | numeric(10,2)? | Fallback daily expenditure when activity lacks a total |
+
+At least one amount is required. Amounts are finite and nonnegative. The daily mart derives the signed energy difference without storing a second copy.
 
 ### app.activity_daily
 

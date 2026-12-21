@@ -1,5 +1,9 @@
 # Development progress
 
+## Daily nutrition backend
+
+[Daily totals](../api/NUTRITION.md) support intake, three macronutrients and optional expenditure. Revision 0002 extends both stores. Each dbt target passed 13 views and 18 tests. Local Compose checks passed Ruff, formatting, mypy and 48 backend tests. Demo API verification found 332 intake days and 327 paired days in 2025. Meals, food recognition, nutrition CSV import and dashboard integration remain future work.
+
 ## Dashboard design study
 
 The [design system](../../design-system/trajectory/MASTER.md) includes light and dark tokens and a [local preview](../../design-system/trajectory/preview.html). Open the HTML file directly in a browser. The chart uses fictional June measurements and a fixed scale. API integration, forecasts and a production dashboard remain future work.

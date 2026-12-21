@@ -2,7 +2,7 @@
 
 **v0.1.0 proposal** · [Field definitions](DATA_DICTIONARY.md) · [System design](../architecture/SYSTEM_DESIGN.md)
 
-The 13 tables and five schemas are implemented in [migration 0001](../../apps/backend/migrations/versions/0001_foundation.py) using the [SQLAlchemy definitions](../../apps/backend/app/schema_v1.py). The [measurement API](../api/BODY_MEASUREMENTS.md) uses the first revision's UUID as the permanent event ID. Forecast computation is planned.
+[Migration 0002](../../apps/backend/migrations/versions/0002_nutrition.py) adds daily nutrition for a total of 14 tables across five project schemas. The original 13 tables are implemented in [migration 0001](../../apps/backend/migrations/versions/0001_foundation.py) using the [SQLAlchemy definitions](../../apps/backend/app/schema_v1.py). The [measurement API](../api/BODY_MEASUREMENTS.md) uses the first revision's UUID as the permanent event ID. Forecast computation is planned.
 
 The first question this model must answer is simple. If I correct yesterday's weight today, can I still see what the model knew yesterday? Each correction creates a new source revision. Predictions and later scores keep their own history.
 
@@ -19,6 +19,7 @@ erDiagram
     ingestion_runs ||--o{ quality_events : reports
     source_records ||--o| body_measurements : describes
     source_records ||--o| activity_daily : describes
+    source_records ||--o| nutrition_daily : describes
     source_records ||--o| sleep_sessions : describes
 
     users {
@@ -55,6 +56,16 @@ erDiagram
         uuid record_id PK,FK
         timestamptz measured_at
         numeric weight_kg
+    }
+    nutrition_daily {
+        uuid record_id PK,FK
+        uuid user_id FK
+        date local_date
+        numeric energy_intake_kcal
+        numeric protein_g
+        numeric carbohydrate_g
+        numeric fat_g
+        numeric reported_expenditure_kcal
     }
     activity_daily {
         uuid record_id PK,FK

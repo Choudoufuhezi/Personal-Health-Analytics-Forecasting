@@ -19,7 +19,22 @@ select
     activity.steps,
     activity.distance_km,
     activity.active_minutes,
-    activity.energy_expenditure_kcal,
+    coalesce(activity.energy_expenditure_kcal, nutrition.reported_expenditure_kcal)
+        as energy_expenditure_kcal,
+    case
+        when activity.energy_expenditure_kcal is not null then 'activity'
+        when nutrition.reported_expenditure_kcal is not null then 'nutrition'
+    end as expenditure_origin,
+    nutrition.energy_intake_kcal,
+    nutrition.protein_g,
+    nutrition.carbohydrate_g,
+    nutrition.fat_g,
+    nutrition.nutrition_record_id,
+    nutrition.nutrition_source,
+    nutrition.energy_intake_kcal is null as missing_intake,
+    nutrition.energy_intake_kcal
+        - coalesce(activity.energy_expenditure_kcal, nutrition.reported_expenditure_kcal)
+        as energy_balance_kcal,
     activity.activity_source,
     activity.activity_source_id,
     activity.activity_record_id,
@@ -38,4 +53,5 @@ select
 from {{ ref('int_date_spine') }} as calendar
 left join {{ ref('int_daily_body') }} as body using (user_id, date)
 left join {{ ref('int_daily_activity') }} as activity using (user_id, date)
+left join {{ ref('stg_nutrition_daily') }} as nutrition using (user_id, date)
 left join {{ ref('int_daily_sleep') }} as sleep using (user_id, date)

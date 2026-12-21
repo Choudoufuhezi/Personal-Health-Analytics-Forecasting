@@ -29,6 +29,16 @@ class DailyHealth(BaseModel):
     active_minutes: float | None
     energy_expenditure_kcal: float | None
 
+    expenditure_origin: str | None
+    nutrition_record_id: UUID | None
+    nutrition_source: str | None
+    energy_intake_kcal: float | None
+    protein_g: float | None
+    carbohydrate_g: float | None
+    fat_g: float | None
+    energy_balance_kcal: float | None
+    missing_intake: bool
+
     sleep_hours: float | None
     sleep_session_count: int
     first_sleep_start: datetime | None
@@ -74,6 +84,16 @@ class WeeklySummary(BaseModel):
     sleep_days: int
     avg_energy_kcal: float | None
     energy_days: int
+    avg_energy_intake_kcal: float | None
+    intake_days: int
+    avg_protein_g: float | None
+    protein_days: int
+    avg_carbohydrate_g: float | None
+    carbohydrate_days: int
+    avg_fat_g: float | None
+    fat_days: int
+    avg_energy_balance_kcal: float | None
+    balance_days: int
 
 
 class Coverage(BaseModel):

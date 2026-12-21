@@ -16,6 +16,10 @@ The first lines work in a POSIX shell too. Substitute `python3` and `curl -fsS` 
 
 The setup script creates .env with separate random passwords and leaves any existing file alone. Keep it private. If port 8000 is busy, change API_PORT in .env and recreate the API service. Never publish resolved Compose configuration. The database creates roles only on first volume initialization. Replacing .env later does not rotate those roles. Keep the original file with protected backups.
 
+## Nutrition upgrade
+
+Run the normal Compose startup with --build to apply 0002 and rebuild the views. The separate demo-nutrition-v1 source also populates existing demo volumes once. Never reset a volume for this upgrade. The migration refuses a downgrade while nutrition history exists, including deleted records. Use an isolated project for migration experiments.
+
 ## What runs
 
 - db uses a private PostgreSQL 17 volume. No host port is published. Each database has its own non-superuser owner. CONNECT is revoked from PUBLIC on both databases.

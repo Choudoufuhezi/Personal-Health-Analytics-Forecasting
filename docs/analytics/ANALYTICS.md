@@ -10,7 +10,7 @@ All four GET endpoints accept optional `dataset` (demo by default, or personal),
 
 | GET under /api/v1/analytics | PostgreSQL view in analytics | Result |
 | --- | --- | --- |
-| /daily | mart_daily_health | A day with body medians, activity, sleep, flags and contributing revision IDs |
+| /daily | mart_daily_health | A day with body medians, activity, nutrition, energy balance, sleep, flags and contributing revision IDs |
 | /body-trends | mart_body_trends | A day with rolling statistics, counts and exact-lag changes |
 | /weekly | mart_weekly_summary | A Monday-based week with steps total, daily averages and observed day counts |
 | /quality | mart_data_quality | API groups daily presence flags by metric over the selected dates |
@@ -34,6 +34,10 @@ flowchart TD
     S[app.data_sources] --> C
     C --> B[stg_body_measurements]
     C --> A[stg_activity_daily]
+    C --> N[stg_nutrition_daily]
+    N0[app.nutrition_daily] --> N
+    N --> D
+    N --> H
     C --> L[stg_sleep_sessions]
     B0[app.body_measurements] --> B
     A0[app.activity_daily] --> A
@@ -66,9 +70,17 @@ The four staging and four intermediate views live in the staging schema. The fou
 - **Weeks** — The API returns the full available weeks intersecting the requested dates. A Wednesday query can include the surrounding Monday through Sunday. first_date, last_date and calendar_days expose partial boundary weeks. Sums and averages skip missing values. No step observations yields a null total.
 - **Coverage** — Each metric uses the same number of in-span calendar days as its denominator. Activity measures source row presence. Steps and energy have separate coverage. Sleep requires an unambiguous total. Weight requires a measured daily median. This report does not measure provider uptime, ingestion errors or clinical accuracy.
 
+## Nutrition and energy balance
+
+[Daily nutrition](../api/NUTRITION.md) already has one current row per user and date, so staging joins the daily mart directly. Nutrition-only days extend the calendar. nutrition_source and nutrition_record_id identify the contributing revision. missing_intake tests energy intake alone, independently of the three macro fields.
+
+- **Daily** - energy_balance_kcal equals energy_intake_kcal minus energy_expenditure_kcal. An absent operand yields null. The selected activity total wins over a manually reported total. expenditure_origin is activity, nutrition or null.
+- **Weekly** - avg_energy_kcal and energy_days still describe expenditure. avg_energy_intake_kcal, avg_protein_g, avg_carbohydrate_g and avg_fat_g use their own observed days. avg_energy_balance_kcal averages only paired daily differences. Its denominator is balance_days. Subtracting two averages with different coverage would give a different answer.
+- **Quality** - intake, protein, carbohydrate, fat and balance join the existing five metrics. Zero counts toward coverage. Missing values never count.
+
 ## Verification
 
-On an untouched synthetic dataset for 2025, expect 365 days and 53 calendar weeks. Measured weight covers 312 days, sleep 340, and activity, steps and energy 360. Coverage will change after demo edits. The personal database is never seeded with demo data.
+On an untouched synthetic dataset for 2025, expect 365 days and 53 calendar weeks. Measured weight covers 312 days, sleep 340, and activity, steps and energy 360. Each nutrition field covers 332 days and balance covers 327. Coverage will change after demo edits. The personal database is never seeded with demo data.
 
 ```powershell
 docker compose logs dbt

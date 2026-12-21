@@ -40,7 +40,7 @@ I hope that what begins as an attempt to understand and address my own struggles
 
 I am designing Trajectory as a local-first web app for exploring personal health trends, saving forecasts, and comparing them with later measurements.
 
-**Project status** — v0.0.3 adds daily health summaries, rolling weight trends, weekly statistics and data coverage to the local FastAPI backend. Manual body measurements and CSV imports feed live PostgreSQL views built with dbt. PostgreSQL stores demo and personal records in separate databases. A fictional year of body, activity and sleep observations is included. The dashboard, forecasting and external integrations remain planned.
+**Project status** — v0.0.3 adds daily health summaries, rolling weight trends, weekly statistics and data coverage to the local FastAPI backend. Manual body measurements, body CSV imports and [daily nutrition entries](docs/api/NUTRITION.md) feed live PostgreSQL views built with dbt. PostgreSQL stores demo and personal records in separate databases. A fictional year of body, activity, nutrition and sleep observations is included. The dashboard, forecasting and external integrations remain planned.
 
 ### Run the backend
 

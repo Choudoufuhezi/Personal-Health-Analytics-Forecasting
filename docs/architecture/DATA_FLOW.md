@@ -4,6 +4,10 @@
 
 For future adapters, see [input sources](../integrations/INPUT_SOURCES.md) and the [Google Health mapping](../integrations/GOOGLE_HEALTH.md). A Google activity import must combine separate metric responses before publishing one daily revision. Preserve each field's source and distinguish missing values from failed reads.
 
+## Daily nutrition
+
+The [daily totals endpoint](../api/NUTRITION.md) writes a raw revision and typed nutrition row together. The current daily row feeds both the calendar and the daily mart. The mart selects the expenditure source before computing the daily difference. Only dates with both inputs contribute to weekly balance.
+
 ## Accepting a measurement
 
 1. Choose the dataset, user and logical source. Claim the ingestion request key. A retry returns the existing result. A running request reports its current status. Allow a failed request to restart only after rolling back its uncommitted work.
@@ -19,7 +23,7 @@ Current views are implemented in the [dbt project](../../analytics/dbt/models). 
 | View | Purpose |
 | --- | --- |
 | staging.stg_current_records | Latest eligible revision per user, source, kind and event key |
-| staging.stg_body_measurements, staging.stg_activity_daily, staging.stg_sleep_sessions | Typed observations, source identity and local dates |
+| staging.stg_body_measurements, staging.stg_activity_daily, staging.stg_nutrition_daily, staging.stg_sleep_sessions | Typed observations, source identity and local dates |
 | staging.int_daily_body, staging.int_daily_activity, staging.int_daily_sleep | Daily aggregation, source selection and overlap checks |
 | staging.int_date_spine | All dates within each user's observed range |
 | analytics.mart_daily_health | One row per user per day, with contributing IDs and missing indicators |

@@ -18,13 +18,19 @@ models:
         data_tests:
           - accepted_values:
               arguments:
-                values: [body, activity, sleep]
+                values: [body, activity, sleep, nutrition]
 
   - name: stg_body_measurements
     description: Current measurements dated in the capture zone.
 
   - name: stg_activity_daily
     description: Source-reported daily totals before source selection.
+
+  - name: stg_nutrition_daily
+    description: Latest accepted daily totals, at most one record per owner and date.
+    columns:
+      - name: nutrition_record_id
+        data_tests: [unique, not_null]
 
   - name: stg_sleep_sessions
     description: Current sleep sessions with the local wake date.
@@ -73,4 +79,4 @@ models:
         data_tests:
           - accepted_values:
               arguments:
-                values: [weight, activity, steps, energy, sleep]
+                values: [weight, activity, steps, energy, sleep, intake, protein, carbohydrate, fat, balance]

@@ -13,6 +13,7 @@ from sqlalchemy.engine import Connection
 
 from app.db import Dataset, check_identity
 from app.schema_v1 import activity, body, records, runs, sleep, sources
+from app.schema_v2 import nutrition
 
 ZONE = "America/Vancouver"
 START = date(2025, 1, 1)
@@ -20,7 +21,7 @@ START = date(2025, 1, 1)
 
 SOURCE_KEY = "demo-v1"
 DEVICE_OUTAGE = range(120, 125)
-OBSERVATION_TABLES = {"body": body, "activity": activity, "sleep": sleep}
+OBSERVATION_TABLES = {"body": body, "activity": activity, "sleep": sleep, "nutrition": nutrition}
 
 
 class Observation(NamedTuple):
@@ -89,13 +90,36 @@ def sleep_session(morning: datetime, rng: Random) -> dict:
     }
 
 
-def create_demo_run(conn: Connection, owner: UUID) -> tuple[UUID, UUID]:
+def generate_nutrition() -> Iterator[Observation]:
+    # Use a separate random stream to preserve all original demo values.
+    rng = Random(77)
+    for index in range(365):
+        if index % 11 == 7:
+            continue
+        day = START + timedelta(days=index)
+        protein = rng.randint(75, 135)
+        carbs = rng.randint(180, 275)
+        fat = rng.randint(55, 90)
+        yield Observation(
+            "nutrition",
+            day,
+            {
+                "local_date": day,
+                "energy_intake_kcal": 4 * (protein + carbs) + 9 * fat,
+                "protein_g": protein,
+                "carbohydrate_g": carbs,
+                "fat_g": fat,
+            },
+        )
+
+
+def create_demo_run(conn: Connection, owner: UUID, source_key: str) -> tuple[UUID, UUID]:
     source_id, run_id = uuid4(), uuid4()
     conn.execute(
         sources.insert().values(
             id=source_id,
             user_id=owner,
-            source_key=SOURCE_KEY,
+            source_key=source_key,
             label="Synthetic demo",
             kind="synthetic",
             priority=1,
@@ -119,16 +143,23 @@ def seed_demo(conn: Connection, owner: UUID) -> None:
     check_identity(conn, Dataset.demo)
     # Keep the existence check and inserts exclusive until commit.
     conn.execute(text("SELECT pg_advisory_xact_lock(619002)"))
+    seed_stream(conn, owner, SOURCE_KEY, generate_observations())
+    seed_stream(conn, owner, "demo-nutrition-v1", generate_nutrition())
+
+
+def seed_stream(
+    conn: Connection, owner: UUID, source_key: str, observations: Iterator[Observation]
+) -> None:
     existing_source = select(sources.c.id).where(
-        sources.c.user_id == owner, sources.c.source_key == SOURCE_KEY
+        sources.c.user_id == owner, sources.c.source_key == source_key
     )
     if conn.scalar(existing_source) is not None:
         return
 
-    source_id, run_id = create_demo_run(conn, owner)
+    source_id, run_id = create_demo_run(conn, owner, source_key)
     events: list[dict] = []
     rows: dict[str, list[dict]] = {kind: [] for kind in OBSERVATION_TABLES}
-    for kind, day, values in generate_observations():
+    for kind, day, values in observations:
         record_id = uuid4()
         payload = {
             name: value.isoformat() if isinstance(value, date) else value
@@ -153,4 +184,5 @@ def seed_demo(conn: Connection, owner: UUID) -> None:
 
     conn.execute(records.insert(), events)
     for kind, table in OBSERVATION_TABLES.items():
-        conn.execute(table.insert(), rows[kind])
+        if rows[kind]:
+            conn.execute(table.insert(), rows[kind])

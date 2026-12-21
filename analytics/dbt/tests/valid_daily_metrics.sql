@@ -2,6 +2,8 @@ select user_id, date
 from {{ ref('mart_daily_health') }}
 where weight_kg <= 0
    or body_fat_pct not between 0 and 100
+   or energy_balance_kcal is distinct from (energy_intake_kcal - energy_expenditure_kcal)
+   or missing_intake <> (energy_intake_kcal is null)
    or steps < 0
    or sleep_hours < 0
    or distance_km < 0
