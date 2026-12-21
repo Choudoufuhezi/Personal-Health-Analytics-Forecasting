@@ -2,6 +2,8 @@
 
 **v0.1.0 proposal** · [Field definitions](DATA_DICTIONARY.md) · [System design](../architecture/SYSTEM_DESIGN.md)
 
+The 13 tables and five schemas are implemented in [migration 0001](../../apps/backend/migrations/versions/0001_foundation.py) using the [SQLAlchemy definitions](../../apps/backend/app/schema_v1.py). Forecast computation and measurement editing are future services.
+
 The first question this model must answer is simple. If I correct yesterday's weight today, can I still see what the model knew yesterday? Each correction creates a new source revision. Predictions and later scores keep their own history.
 
 ## From a record to a measurement

@@ -2,6 +2,8 @@
 
 **v0.1.0 proposal** · [ERD](ERD.md) · [Transformation rules](../architecture/DATA_FLOW.md)
 
+Revision 0001 implements the physical tables in [SQLAlchemy Core](../../apps/backend/app/schema_v1.py). Cross-record forecast rules below describe future service validation. History triggers currently reject updates and deletes. A dedicated permanent erasure workflow has yet to be implemented.
+
 ## Shared PostgreSQL conventions
 
 - Fields are required unless marked `?`. Null means unavailable. Zero is a recorded value where allowed. All identifiers are UUIDs. Each table has `id uuid` as its primary key unless an alternate primary key is stated.

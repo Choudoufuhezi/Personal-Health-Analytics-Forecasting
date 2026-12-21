@@ -1,0 +1,26 @@
+name: Backend foundation
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare a disposable local configuration
+        run: |
+          python3 scripts/setup.py
+          docker compose config --quiet
+      - name: Migrate and seed
+        run: docker compose up -d --build --wait --wait-timeout 120
+      - name: Check readiness and repeat initialization
+        run: |
+          curl -fsS http://127.0.0.1:8000/api/v1/status
+          docker compose run --rm --no-deps init
+          docker compose exec -T db psql -U postgres -d trajectory_personal -Atc 'SELECT count(*) FROM raw.source_records' | grep -x 0
+      - name: Lint, type check and test
+        run: docker compose run --rm --build --no-deps test
+      - name: Stop runner services
+        if: always()
+        run: docker compose down

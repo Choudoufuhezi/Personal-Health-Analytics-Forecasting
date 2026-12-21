@@ -1,0 +1,38 @@
+# Local development · v0.0.1
+
+Install Docker with Compose v2 or later in Linux container mode and Python 3.10+ for local credential generation. The image supplies Python 3.12, uv and PostgreSQL runs in a separate container. No host PostgreSQL, Google account or paid API is required.
+
+## Start from the repository root
+
+```powershell
+python scripts/setup.py
+docker compose config --quiet
+docker compose up -d --build --wait
+docker compose ps
+Invoke-RestMethod http://127.0.0.1:8000/api/v1/status
+```
+
+The first lines work in a POSIX shell too. Substitute `python3` and `curl -fsS` as needed. Make users can run `make up`. The first build downloads images and packages. [Swagger UI](http://127.0.0.1:8000/docs) loads assets from a CDN. [OpenAPI JSON](http://127.0.0.1:8000/openapi.json) is local.
+
+The setup script creates .env with separate random passwords and leaves any existing file alone. Keep it private. If port 8000 is busy, change API_PORT in .env and recreate the API service. Never publish resolved Compose configuration. The database creates roles only on first volume initialization. Replacing .env later does not rotate those roles. Keep the original file with protected backups.
+
+## What runs
+
+- db uses a private PostgreSQL 17 volume. No host port is published. Each database has its own non-superuser owner. CONNECT is revoked from PUBLIC on both databases.
+- init runs Alembic for demo and personal, creates a local profile in each and seeds only trajectory_demo. Exit code 0 is expected. Existing profiles remain intact. Each demo dataset spans 2025 with deterministic values, random record IDs and real ingestion timestamps. It cannot simulate historical data availability for backtests yet.
+- api serves only the local loopback interface. Any local process with access can read or change a profile. The dataset selector is not authentication. Do not expose it to a LAN or the internet.
+
+## Commands
+
+| Task | PowerShell or shell | Make |
+| --- | --- | --- |
+| Start after setup | `docker compose up -d --build --wait` | `make up` |
+| Inspect | `docker compose logs --tail 50 init api` | `make logs` |
+| Repeat migrations and demo seed | `docker compose run --rm --build init` | `make migrate` or `make seed` |
+| Check after startup | `docker compose run --rm --build --no-deps test` | `make test` |
+| Restart API | `docker compose restart api` | `make restart` |
+| Stop and retain data | `docker compose down` | `make down` |
+
+The test service runs Ruff, formatting checks, mypy and pytest against the demo database. Test changes roll back. Use a fresh Compose project name for independent migration experiments. Do not remove an existing volume to resolve connection problems. Inspect init logs first.
+
+For host editing, install uv, then run `uv sync --locked` and `uv run --locked ruff format .` from apps/backend. The database hostname resolves within Compose. Run the application tests there.

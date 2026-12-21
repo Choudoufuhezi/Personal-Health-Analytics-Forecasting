@@ -40,7 +40,20 @@ I hope that what begins as an attempt to understand and address my own struggles
 
 I am designing Trajectory as a local-first web app for exploring personal health trends, saving forecasts, and comparing them with later measurements.
 
-**Project status** — The v0.1.0 Personal Health Dashboard is in design. There is no runnable application, demo dataset, or device integration yet.
+**Project status** — v0.0.1 runs a local FastAPI backend and two PostgreSQL databases. It includes profile settings and a fictional year of body, activity and sleep observations. The dashboard, measurement editor, forecasting and external integrations remain planned.
+
+### Run the backend
+
+With Docker Compose and Python installed, run these commands from the repository root.
+
+```sh
+python scripts/setup.py
+docker compose up -d --build --wait
+```
+
+Open [Swagger UI](http://127.0.0.1:8000/docs) or check [database status](http://127.0.0.1:8000/api/v1/status). The setup script creates local credentials once. Keep `.env` private. Run `docker compose down` to stop the containers and retain the database volume.
+
+See [local setup and tests](docs/development/SETUP.md), [API contracts](docs/api/API_CONTRACTS.md) and [development progress](docs/development/PROGRESS.md).
 
 ### Questions Trajectory Will Help Explore
 
@@ -51,7 +64,7 @@ I am designing Trajectory as a local-first web app for exploring personal health
 
 The central feature is a forecast you can check later. For example, you could save a 30-day body weight forecast today, then return in a month to see the original prediction alongside your actual measurements. The dashboard would show how far the forecast missed and whether it improved on a simple rolling average.
 
-## First release
+## Planned dashboard release · v0.1.0
 
 The first milestone is a single-user dashboard that runs on a personal computer. A reproducible demo with clearly labeled synthetic data will let users explore the full forecasting workflow without connecting a device or providing API credentials.
 
@@ -73,9 +86,11 @@ Activity and sleep duration are the next forecasting targets. Body composition f
 
 ## Planned data sources and privacy
 
-- **Wearables** — Explore Fitbit synchronization through the Google Health API and OAuth, subject to device support and authorized access. CSV and JSON imports will provide alternatives.
+- **Wearables** — The [Fitbit Air integration study](docs/integrations/GOOGLE_HEALTH.md) covers Google Health API v4, read-only OAuth scopes and a proposed 90-day import. Account coverage has yet to be tested.
 - **Body measurements** — Support manual entry and investigate Huawei CH18 scale exports and Apple Health imports.
 - **Nutrition** — Let users review food and portion estimates from meal photos before calculating nutrients from a nutrition database.
+
+The [input source feasibility review](docs/integrations/INPUT_SOURCES.md) covers device compatibility, local imports, meal analysis and proposed API routes. No connector is live yet.
 
 The design keeps personal records in a local PostgreSQL database and separates them from demo data. External services, including cloud-based photo analysis, may require sending data off the device. The app should explain what would be shared before a user enables those features. Keep personal exports, photos, and credentials out of version control.
 

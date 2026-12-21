@@ -1,0 +1,57 @@
+name: trajectory
+x-app: &app
+  build: ./apps/backend
+  environment: &credentials
+    DEMO_PASSWORD: ${DEMO_PASSWORD:?Run python scripts/setup.py}
+    PERSONAL_PASSWORD: ${PERSONAL_PASSWORD:?Run python scripts/setup.py}
+
+services:
+  db:
+    image: postgres:17-bookworm
+    environment:
+      <<: *credentials
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run python scripts/setup.py}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./scripts/init.sh:/docker-entrypoint-initdb.d/01-init.sh:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  init:
+    <<: *app
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["python", "-m", "app.initialize"]
+
+  api:
+    <<: *app
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/status', timeout=4)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+
+  test:
+    profiles: [test]
+    build:
+      context: ./apps/backend
+      target: test
+    environment:
+      DEMO_PASSWORD: ${DEMO_PASSWORD}
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    command: ["sh", "-ec", "ruff check --no-cache . && ruff format --check --no-cache . && mypy --cache-dir=/tmp/mypy app migrations && pytest -q -p no:cacheprovider"]
+
+volumes:
+  pgdata:

@@ -2,6 +2,8 @@
 
 **v0.1.0 proposal** · [System design](SYSTEM_DESIGN.md) · [Data dictionary](../database/DATA_DICTIONARY.md)
 
+For future adapters, see [input sources](../integrations/INPUT_SOURCES.md) and the [Google Health mapping](../integrations/GOOGLE_HEALTH.md). A Google activity import must combine separate metric responses before publishing one daily revision. Preserve each field's source and distinguish missing values from failed reads.
+
 ## Accepting a measurement
 
 1. Choose the dataset, user and logical source. Claim the ingestion request key. A retry returns the existing result. A running request reports its current status. Allow a failed request to restart only after rolling back its uncommitted work.
