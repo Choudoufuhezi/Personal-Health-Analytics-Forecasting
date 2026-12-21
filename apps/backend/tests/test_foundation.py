@@ -1,18 +1,17 @@
-from contextlib import contextmanager
 from uuid import uuid4
 
 import psycopg
 import pytest
-from httpx import ASGITransport, AsyncClient
 from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 
-from app import main
-from app.db import Dataset, engine
+from app.db import Dataset, check_identity, engine
 from app.schema_v1 import (
     activity,
     body,
+    forecast_runs,
     metadata,
+    points,
     profiles,
     records,
     runs,
@@ -22,14 +21,6 @@ from app.schema_v1 import (
     users,
 )
 from app.seed import seed_demo
-
-
-@pytest.fixture
-def db():
-    with engine(Dataset.demo).connect() as conn:
-        with conn.begin() as transaction:
-            yield conn
-            transaction.rollback()
 
 
 def test_migration(db):
@@ -100,55 +91,13 @@ def test_history_is_immutable(db):
         db.execute(body.update().values(weight_kg=100))
 
 
-@pytest.fixture
-def anyio_backend():
-    return "asyncio"
-
-
-@pytest.fixture
-async def client():
-    async with AsyncClient(
-        transport=ASGITransport(app=main.app), base_url="http://localhost"
-    ) as session:
-        yield session
-
-
-@pytest.mark.anyio
-async def test_profile_replacement_rolled_back(db, monkeypatch, client):
-    class Store:
-        @contextmanager
-        def begin(self):
-            yield db
-
-    monkeypatch.setattr(main, "engine", lambda dataset: Store())
-    path = "/api/v1/profile"
-    assert (await client.get("/health")).json() == {"status": "ok"}
-    assert (await client.get(path)).json()["dataset"] == "demo"
-    assert (await client.put(path, json={})).status_code == 422
-    response = await client.put(
-        path + "?dataset=demo",
-        json={"display_name": "Example", "height_cm": 175, "timezone": "UTC"},
-    )
-    assert response.status_code == 200
-    assert (await client.get(path)).json()["display_name"] == "Example"
-    assert (await client.get(path + "?dataset=other")).status_code == 422
-    for invalid in ({"timezone": "Mars/Base"}, {"height_cm": 0}, {"user_id": "override"}):
-        assert (await client.put(path + "?dataset=demo", json=invalid)).status_code == 422
-    assert (
-        await client.put(path + "?dataset=demo", headers={"origin": "https://example.org"}, json={})
-    ).status_code == 403
-    assert (await client.get(path, headers={"host": "example.org"})).status_code == 400
-
-
 def test_reject_wrong_database_identity(db):
-    from app.db import check_identity
 
     with pytest.raises(RuntimeError, match="Unexpected database"):
         check_identity(db, Dataset.personal)
 
 
 def test_invalid_forecast_interval(db):
-    from app.schema_v1 import forecast_runs, points
 
     owner = db.scalar(select(profiles.c.user_id))
     run = db.scalar(
