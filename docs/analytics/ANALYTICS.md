@@ -1,0 +1,79 @@
+# Health analytics · v0.0.3
+
+[Setup](../development/SETUP.md) · [API contracts](../api/API_CONTRACTS.md) · [dbt project](../../analytics/dbt/dbt_project.yml)
+
+## Try a query
+
+Open the local [daily records](http://127.0.0.1:8000/api/v1/analytics/daily?start=2025-01-01&end=2025-01-07), [weight trends](http://127.0.0.1:8000/api/v1/analytics/body-trends?start=2025-01-01&end=2025-01-31), [weekly summaries](http://127.0.0.1:8000/api/v1/analytics/weekly) or [coverage report](http://127.0.0.1:8000/api/v1/analytics/quality).
+
+All four GET endpoints accept optional `dataset` (demo by default, or personal), `start` and `end` (inclusive ISO calendar dates). Unknown datasets and reversed bounds return 422. Empty history returns an empty array. Access is local. The API exposes raw analytics to local callers. Apply the user's weight visibility preference when building dashboard views.
+
+| GET under /api/v1/analytics | PostgreSQL view in analytics | Result |
+| --- | --- | --- |
+| /daily | mart_daily_health | A day with body medians, activity, sleep, flags and contributing revision IDs |
+| /body-trends | mart_body_trends | A day with rolling statistics, counts and exact-lag changes |
+| /weekly | mart_weekly_summary | A Monday-based week with steps total, daily averages and observed day counts |
+| /quality | mart_data_quality | API groups daily presence flags by metric over the selected dates |
+
+## Trace one weight through the code
+
+Suppose Monday has measured weights of 80 and 82 kg, Tuesday is missing and Wednesday has 79 kg. These are fictional observations.
+
+1. [Current records](../../analytics/dbt/models/staging/stg_current_records.sql) chooses the newest revision of each event before checking its status. [Body staging](../../analytics/dbt/models/staging/stg_body_measurements.sql) assigns the local measurement date.
+2. [Daily body](../../analytics/dbt/models/intermediate/int_daily_body.sql) reduces Monday to a median of 81 kg. [The calendar](../../analytics/dbt/models/intermediate/int_date_spine.sql) supplies Tuesday even without a measurement.
+3. [Daily health](../../analytics/dbt/models/marts/mart_daily_health.sql) joins by user and date, preserving Tuesday's null. [Body trends](../../analytics/dbt/models/marts/mart_body_trends.sql) reports a Wednesday seven-day mean of 80 kg across two days if the rest of the window is empty.
+4. [The API](../../apps/backend/app/analytics.py) filters the result by date after the calculation. Requesting only Wednesday still includes Monday in the mean.
+
+To follow the configuration, start with [project settings](../../analytics/dbt/dbt_project.yml) and [database targets](../../analytics/dbt/profiles.yml). Then compare [source tables](../../analytics/dbt/models/staging/sources.yml) with [model definitions and tests](../../analytics/dbt/models/schema.yml).
+
+## Where each value comes from
+
+```mermaid
+flowchart TD
+    R[raw.source_records] --> C[stg_current_records]
+    S[app.data_sources] --> C
+    C --> B[stg_body_measurements]
+    C --> A[stg_activity_daily]
+    C --> L[stg_sleep_sessions]
+    B0[app.body_measurements] --> B
+    A0[app.activity_daily] --> A
+    L0[app.sleep_sessions] --> L
+    B --> IB[int_daily_body]
+    A --> IA[int_daily_activity]
+    L --> IL[int_daily_sleep]
+    B --> D[int_date_spine]
+    A --> D
+    L --> D
+    IB --> H[mart_daily_health]
+    IA --> H
+    IL --> H
+    D --> H
+    H --> T[mart_body_trends]
+    H --> W[mart_weekly_summary]
+    H --> Q[mart_data_quality]
+```
+
+The four staging and four intermediate views live in the staging schema. The four mart views live in analytics. Alembic owns physical tables and schemas. The dbt project owns these views and their tests. Committed corrections flow into reads immediately. Build again after changing SQL or before starting a new installation.
+
+## Interpretation
+
+- **Revisions** — Rank all revisions by user, source, kind and event key, then keep the latest accepted upsert. A suspect correction or deletion suppresses the older value. These are current views. Do not use them to reconstruct what a historical forecaster knew.
+- **Calendar** — Each user has a dense calendar from first through last eligible observation across all three streams. A deleted boundary record may shorten it. Dates outside this span are excluded from coverage. Empty days within it have null metrics and zero observation counts. No interpolation is applied.
+- **Weight** — The daily median, mean, minimum and maximum use only measurements explicitly marked measured. For manual entry supply `"methods": {"weight_kg": "measured"}` when appropriate. In CSV, use `weight_kg_method`. Unknown and estimated weights remain in measurement history and contribute to other_weight_count. Body fat, lean mass, skeletal muscle and waist medians include all accepted methods and can include estimates. Use body_record_ids to trace methods.
+- **Activity** — The lowest priority number wins. Break ties by source key, then record ID. Preserve the entire winning row including missing fields. A reported zero is observed. Convert metres to kilometres and seconds to minutes.
+- **Sleep** — Assign each session to its local wake date. Sum recorded asleep seconds, including naps, then divide by 3,600. Missing duration or overlap makes the daily total null. Touching endpoints are allowed. Overlap across wake dates flags both. Session start and end timestamps retain the actual UTC instants.
+- **Trends** — Use one median per calendar day. The 7, 14 and 30 day windows include the current day and skip nulls in their denominator. The first rows may have short histories. A rolling mean can exist on a missing day. Sample standard deviation requires two measured days. Changes require both endpoints exactly 7 or 30 days apart. Display filters apply after the windows, so a one-day query can use earlier data.
+- **Weeks** — The API returns the full available weeks intersecting the requested dates. A Wednesday query can include the surrounding Monday through Sunday. first_date, last_date and calendar_days expose partial boundary weeks. Sums and averages skip missing values. No step observations yields a null total.
+- **Coverage** — Each metric uses the same number of in-span calendar days as its denominator. Activity measures source row presence. Steps and energy have separate coverage. Sleep requires an unambiguous total. Weight requires a measured daily median. This report does not measure provider uptime, ingestion errors or clinical accuracy.
+
+## Verification
+
+On an untouched synthetic dataset for 2025, expect 365 days and 53 calendar weeks. Measured weight covers 312 days, sleep 340, and activity, steps and energy 360. Coverage will change after demo edits. The personal database is never seeded with demo data.
+
+```powershell
+docker compose logs dbt
+docker compose run --rm --build dbt
+docker compose run --rm --build --no-deps test
+```
+
+The dbt service runs `dbt build` separately for demo and personal. Both targets use their own credentials and databases. Startup waits for both builds to succeed. To inspect a single target, run `docker compose run --rm --no-deps dbt dbt test --target demo` after startup. The [model definitions](../../analytics/dbt/models/schema.yml) and [SQL tests](../../analytics/dbt/tests) describe checks. [Integration tests](../../apps/backend/tests/test_analytics.py) exercise changes inside rolled-back transactions.

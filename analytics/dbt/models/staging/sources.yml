@@ -1,0 +1,14 @@
+version: 2
+
+# Alembic owns these tables. dbt reads them through source().
+sources:
+  - name: raw
+    tables:
+      - name: source_records
+
+  - name: app
+    tables:
+      - name: data_sources
+      - name: body_measurements
+      - name: activity_daily
+      - name: sleep_sessions

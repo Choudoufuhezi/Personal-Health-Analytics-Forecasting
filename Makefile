@@ -1,5 +1,5 @@
 PYTHON ?= python
-.PHONY: setup up down restart migrate seed test lint format logs
+.PHONY: setup up down restart migrate seed dbt test lint format logs
 setup:
 	$(PYTHON) scripts/setup.py
 up: setup
@@ -10,6 +10,8 @@ restart:
 	docker compose restart api
 migrate seed: setup
 	docker compose run --rm --build init
+dbt: setup
+	docker compose run --rm --build dbt
 test: up
 	docker compose run --rm --build --no-deps test
 lint:

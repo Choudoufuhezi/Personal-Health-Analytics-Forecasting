@@ -12,13 +12,19 @@ jobs:
         run: |
           python3 scripts/setup.py
           docker compose config --quiet
-      - name: Migrate and seed
-        run: docker compose up -d --build --wait --wait-timeout 120
+      - name: Migrate, seed and build both dbt targets
+        run: docker compose up -d --build --wait --wait-timeout 240
       - name: Check readiness and repeat initialization
         run: |
           curl -fsS http://127.0.0.1:8000/api/v1/status
           docker compose run --rm --no-deps init
           docker compose exec -T db psql -U postgres -d trajectory_personal -Atc 'SELECT count(*) FROM raw.source_records' | grep -x 0
+          curl -fsS 'http://127.0.0.1:8000/api/v1/analytics/daily?dataset=personal' | jq -e 'length == 0'
+          curl -fsS 'http://127.0.0.1:8000/api/v1/analytics/daily?dataset=demo' | jq -e 'length == 365'
+          curl -fsS 'http://127.0.0.1:8000/api/v1/analytics/quality' | jq -e 'any(.[]; .metric == "weight" and .observed_days == 312)'
+      - name: Show dbt failures
+        if: failure()
+        run: docker compose logs dbt
       - name: Lint, type check and test
         run: docker compose run --rm --build --no-deps test
       - name: Stop runner services

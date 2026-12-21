@@ -1,0 +1,41 @@
+-- Preserve empty days for calendar windows. Only counts default to zero.
+select
+    calendar.user_id,
+    calendar.date,
+
+    body.weight_kg,
+    body.weight_mean_kg,
+    body.weight_min_kg,
+    body.weight_max_kg,
+    body.body_fat_pct,
+    body.lean_mass_kg,
+    body.skeletal_muscle_kg,
+    body.waist_cm,
+    coalesce(body.measurement_count, 0) as measurement_count,
+    coalesce(body.measured_weight_count, 0) as measured_weight_count,
+    coalesce(body.other_weight_count, 0) as other_weight_count,
+    body.body_record_ids,
+
+    activity.steps,
+    activity.distance_km,
+    activity.active_minutes,
+    activity.energy_expenditure_kcal,
+    activity.activity_source,
+    activity.activity_source_id,
+    activity.activity_record_id,
+
+    sleep.sleep_hours,
+    coalesce(sleep.sleep_session_count, 0) as sleep_session_count,
+    sleep.first_sleep_start,
+    sleep.last_sleep_end,
+    sleep.has_overlap,
+    sleep.incomplete_sleep,
+    sleep.sleep_record_ids,
+
+    body.weight_kg is null as missing_weight,
+    activity.activity_record_id is null as missing_activity,
+    sleep.sleep_hours is null as missing_sleep
+from {{ ref('int_date_spine') }} as calendar
+left join {{ ref('int_daily_body') }} as body using (user_id, date)
+left join {{ ref('int_daily_activity') }} as activity using (user_id, date)
+left join {{ ref('int_daily_sleep') }} as sleep using (user_id, date)

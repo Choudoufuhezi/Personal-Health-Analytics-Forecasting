@@ -1,10 +1,20 @@
 # Development progress
 
+## v0.0.3 - dbt and analytical data marts
+
+The [analytics layer](../analytics/ANALYTICS.md) adds 12 views per database, four read endpoints and a separate locked dbt environment. No physical schema change was needed. Compose runs migrations, demo seeding and both dbt builds before API startup.
+
+Local validation passed for both targets with 12 models and 16 data tests each. Ruff, formatting, mypy and all 38 backend tests passed. HTTP checks returned 365 daily rows, 365 trend rows, 53 weeks and five coverage metrics for demo. The empty personal store returned no analytics rows. GitHub Actions still needs a remote run.
+
+The [analytics routes](../../apps/backend/app/analytics.py) handle date ranges and database queries. [Response models](../../apps/backend/app/analytics_models.py) define the JSON fields. See the [weight example](../analytics/ANALYTICS.md#trace-one-weight-through-the-code) for the SQL reading order.
+
+The next milestone is the v0.0.4 dashboard. Current views cover the observed calendar span. Historical point-in-time reconstruction, forecast performance, authentication and permanent erasure are still pending.
+
 ## v0.0.2 · Measurement entry and CSV ingestion
 
 The [measurement API](../api/BODY_MEASUREMENTS.md) supports listing, reading, creating, replacing and deleting observations plus CSV submission and report retrieval. It reuses revision 0001. No migration or dependency changes were needed.
 
-The [routes](../../apps/backend/app/measurements/routes.py) select the dataset. [Models](../../apps/backend/app/measurements/models.py) validate units and normalize timestamps. [Storage](../../apps/backend/app/measurements/store.py) serializes writes per local profile and preserves prior revisions. The [CSV importer](../../apps/backend/app/measurements/csv_import.py) shares these checks.
+The [routes](../../apps/backend/app/measurements/routes.py) select the dataset. [Models](../../apps/backend/app/measurements/models.py) validate units and normalize timestamps. [Storage](../../apps/backend/app/measurements/store.py) serializes writes per local profile and preserves prior revisions. The [CSV importer](../../apps/backend/app/measurements/csv_import.py) shares these checks. [Import reports](../../apps/backend/app/measurements/import_reports.py) store row diagnostics and reconstruct the result of a previous submission.
 
 Compose validation, Ruff, formatting, mypy and all 30 tests passed locally. The rebuilt service returned version 0.0.2 and served Swagger and demo observations. Write tests used PostgreSQL transactions rolled back after each test.
 

@@ -2,7 +2,7 @@
 
 **v0.1.0 design proposal** · [ERD](../database/ERD.md) · [Data dictionary](../database/DATA_DICTIONARY.md) · [Data flow](DATA_FLOW.md)
 
-**Implemented in v0.0.1** — Compose starts PostgreSQL, migrates both databases and seeds demo observations before serving the local API. The dbt build and frontend below are future milestones. See the [running services](../development/SETUP.md).
+**Implemented in v0.0.3** — Compose starts PostgreSQL, migrates both databases and seeds demo observations. Both dbt targets must build and pass tests before API startup. The frontend remains planned. See the [running services](../development/SETUP.md).
 
 The first release should let one person enter a measurement, inspect its history, save an eligible weight forecast and later check the result. Activity and sleep provide context. Whether seeing a forecast changes behaviour is a separate research question. Prediction accuracy alone cannot answer it.
 

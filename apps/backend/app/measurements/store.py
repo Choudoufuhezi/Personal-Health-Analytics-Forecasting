@@ -58,6 +58,20 @@ class MeasurementStore:
             .values(status=status, finished_at=func.clock_timestamp())
         )
 
+    def latest_revision(self, source_id: UUID, event_key: str):
+        """Include tombstones so an old file cannot restore deleted measurements."""
+        return self.conn.execute(
+            select(records.c.operation, records.c.payload)
+            .where(
+                records.c.user_id == self.owner,
+                records.c.source_id == source_id,
+                records.c.kind == "body",
+                records.c.event_key == event_key,
+            )
+            .order_by(records.c.revision.desc())
+            .limit(1)
+        ).first()
+
     def append(
         self,
         source_id: UUID,
@@ -91,10 +105,10 @@ class MeasurementStore:
             )
         return record_id
 
-    def current_query(self):
+    def _ranked_revisions(self):
         # The first revision's ID stays stable. Rank before filtering out tombstones.
         event = (records.c.source_id, records.c.event_key)
-        revisions = (
+        return (
             select(
                 records.c.id.label("record_id"),
                 records.c.source_id,
@@ -112,6 +126,10 @@ class MeasurementStore:
             .where(records.c.user_id == self.owner, records.c.kind == "body")
             .subquery()
         )
+
+    def current_query(self):
+        """Join the newest revisions to typed observations, excluding deletions."""
+        revisions = self._ranked_revisions()
         return (
             select(
                 revisions,

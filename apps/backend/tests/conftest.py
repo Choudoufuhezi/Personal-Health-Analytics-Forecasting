@@ -3,7 +3,7 @@ from contextlib import nullcontext
 import pytest
 from httpx import ASGITransport, AsyncClient
 
-from app import main, profiles
+from app import analytics, main, profiles
 from app.db import Dataset, engine
 from app.measurements import routes
 
@@ -32,6 +32,7 @@ async def client(db, monkeypatch):
 
     monkeypatch.setattr(profiles, "engine", lambda dataset: TestStore())
     monkeypatch.setattr(routes, "engine", lambda dataset: TestStore())
+    monkeypatch.setattr(analytics, "engine", lambda dataset: TestStore())
     async with AsyncClient(
         transport=ASGITransport(app=main.app), base_url="http://localhost"
     ) as session:

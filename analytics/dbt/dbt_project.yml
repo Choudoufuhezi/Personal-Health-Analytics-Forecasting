@@ -1,0 +1,16 @@
+name: trajectory
+version: '0.0.3'
+config-version: 2
+profile: trajectory
+
+# Only marts are exposed in the analytics schema. Both preparation layers share staging.
+models:
+  trajectory:
+    +materialized: view
+
+    staging:
+      +schema: staging
+    intermediate:
+      +schema: staging
+    marts:
+      +schema: analytics

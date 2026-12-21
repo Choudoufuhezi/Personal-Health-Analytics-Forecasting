@@ -1,0 +1,76 @@
+version: 2
+
+models:
+
+  # Staging keeps individual source events.
+  - name: stg_current_records
+    description: One row per event only when its newest revision is an accepted upsert.
+    columns:
+      - name: record_id
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: source('raw', 'source_records')
+                field: id
+      - name: kind
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [body, activity, sleep]
+
+  - name: stg_body_measurements
+    description: Current measurements dated in the capture zone.
+
+  - name: stg_activity_daily
+    description: Source-reported daily totals before source selection.
+
+  - name: stg_sleep_sessions
+    description: Current sleep sessions with the local wake date.
+
+  # Intermediate models reduce each stream to one row per user and day.
+  - name: int_daily_body
+    description: Daily measured weight and composition summaries with provenance.
+
+  - name: int_daily_sleep
+    description: Wake-day totals with ambiguous sessions flagged.
+
+  - name: int_daily_activity
+    description: One whole activity record chosen by source priority.
+
+  - name: int_date_spine
+    description: Calendar from the first to the last eligible event for each user.
+
+  # Marts serve the four read-only analytics endpoints.
+  - name: mart_daily_health
+    description: Daily health observations including empty days between events.
+    columns:
+      - name: user_id
+        data_tests: [not_null]
+      - name: date
+        data_tests: [not_null]
+      - name: weight_kg
+        description: Median of measured weights only.
+
+  - name: mart_body_trends
+    description: Trailing calendar windows and exact-lag changes per user and day.
+    columns:
+      - name: weight_observations_7d
+        description: Days with a measured median, including today when observed.
+      - name: weight_change_7d
+        description: Today's median minus the median exactly seven dates earlier. Missing endpoints yield null.
+
+  - name: mart_weekly_summary
+    description: Monday-based weeks with observed counts for each statistic.
+
+  - name: mart_data_quality
+    description: Availability of each metric per user and calendar day.
+    columns:
+      - name: observed
+        data_tests: [not_null]
+      - name: metric
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [weight, activity, steps, energy, sleep]

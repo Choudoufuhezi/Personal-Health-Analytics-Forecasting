@@ -14,16 +14,18 @@ For future adapters, see [input sources](../integrations/INPUT_SOURCES.md) and t
 
 ## From revisions to charts
 
-Use the same dbt SQL logic for the current view and parameterized historical queries. For a historical cutoff first restrict revisions to those available by that instant, then choose the highest revision per logical event. Only then remove deletions and suspect rows and apply event-time limits. This order prevents old values from resurfacing. Use a consistent database snapshot and preserve the exact selected input IDs for live runs.
+Current views are implemented in the [dbt project](../../analytics/dbt/models). See [lineage and metric definitions](../analytics/ANALYTICS.md). Historical queries remain planned. For backtests, first restrict revisions to those available by the cutoff, then rank revisions and exclude deleted or suspect rows. Preserve exact input IDs.
 
-| Proposed view | Grain and output |
+| View | Purpose |
 | --- | --- |
-| `staging.current_records` | Latest eligible revision per user, source, kind and event key. Expose record ID, source, zone and availability time. |
-| `analytics.daily_body` | One user and local measurement date. Median of accepted measured weights in kg, count and contributing record IDs. Show estimated or unknown values separately in history. |
-| `analytics.daily_activity` | One user and source-local date. Select one whole row by ascending source priority then stable source key. Retain the selected ID. Leave missing fields null. |
-| `analytics.daily_sleep` | One user and wake date in the recorded zone. Sum known asleep seconds for non-overlapping sessions. Flag overlaps or incomplete sessions and withhold ambiguous totals. Keep contributing IDs. |
-| `analytics.daily_health` | One user and date from a calendar series spanning the reporting window. Left join each daily view, retaining nulls, counts and coverage flags. |
-| `analytics.forecast_performance` | One user, mode, model version and horizon per reporting window. Include scored count, missing count, MAE, RMSE, mean error and interval coverage by nominal level. |
+| staging.stg_current_records | Latest eligible revision per user, source, kind and event key |
+| staging.stg_body_measurements, staging.stg_activity_daily, staging.stg_sleep_sessions | Typed observations, source identity and local dates |
+| staging.int_daily_body, staging.int_daily_activity, staging.int_daily_sleep | Daily aggregation, source selection and overlap checks |
+| staging.int_date_spine | All dates within each user's observed range |
+| analytics.mart_daily_health | One row per user per day, with contributing IDs and missing indicators |
+| analytics.mart_body_trends | Rolling calendar statistics and exact-lag changes |
+| analytics.mart_weekly_summary | Weekly averages, observed counts and total steps |
+| analytics.mart_data_quality | One row per user, day and metric for range-specific coverage |
 
 Use the capture zone for historical chart dates. For prediction and scoring, regroup body instants in the run's frozen zone using the same median rule. Local days run from midnight to the next midnight and can span 23 or 25 hours. A profile zone change must preserve existing forecast dates.
 

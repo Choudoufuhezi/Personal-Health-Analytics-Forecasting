@@ -1,4 +1,4 @@
-# Local development · v0.0.2
+# Local development · v0.0.3
 
 Install Docker with Compose v2 or later in Linux container mode and Python 3.10+ for local credential generation. The image supplies Python 3.12, uv and PostgreSQL runs in a separate container. No host PostgreSQL, Google account or paid API is required.
 
@@ -20,6 +20,7 @@ The setup script creates .env with separate random passwords and leaves any exis
 
 - db uses a private PostgreSQL 17 volume. No host port is published. Each database has its own non-superuser owner. CONNECT is revoked from PUBLIC on both databases.
 - init runs Alembic for demo and personal, creates a local profile in each and seeds only trajectory_demo. Exit code 0 is expected. Existing profiles remain intact. Each demo dataset spans 2025 with deterministic values, random record IDs and real ingestion timestamps. It cannot simulate historical data availability for backtests yet.
+- dbt runs after init and builds and tests both targets before API startup. Its container exits successfully. The views reflect committed edits automatically. See [analytics](../analytics/ANALYTICS.md) for the data flow.
 - api serves only the local loopback interface. Any local process with access can read or change a profile. The dataset selector is not authentication. Do not expose it to a LAN or the internet.
 
 ## Commands
@@ -29,6 +30,7 @@ The setup script creates .env with separate random passwords and leaves any exis
 | Start after setup | `docker compose up -d --build --wait` | `make up` |
 | Inspect | `docker compose logs --tail 50 init api` | `make logs` |
 | Repeat migrations and demo seed | `docker compose run --rm --build init` | `make migrate` or `make seed` |
+| Rebuild and test both dbt targets | `docker compose run --rm --build dbt` | `make dbt` |
 | Check after startup | `docker compose run --rm --build --no-deps test` | `make test` |
 | Restart API | `docker compose restart api` | `make restart` |
 | Stop and retain data | `docker compose down` | `make down` |

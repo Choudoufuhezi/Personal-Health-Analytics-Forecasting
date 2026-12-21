@@ -1,0 +1,10 @@
+select user_id, date
+from {{ ref('mart_daily_health') }}
+where weight_kg <= 0
+   or body_fat_pct not between 0 and 100
+   or steps < 0
+   or sleep_hours < 0
+   or distance_km < 0
+   or ((has_overlap or incomplete_sleep) and sleep_hours is not null)
+   or (weight_kg is null) <> (measured_weight_count = 0)
+   or (measured_weight_count + other_weight_count > measurement_count)

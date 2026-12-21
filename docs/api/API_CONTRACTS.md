@@ -1,4 +1,6 @@
-# Local HTTP API · v0.0.2
+# Local HTTP API · v0.0.3
+
+See [analytics API](../analytics/ANALYTICS.md) for four read endpoints with inclusive date filters, source selection and coverage definitions.
 
 Base URL is `http://127.0.0.1:8000` by default. See the running [OpenAPI schema](http://127.0.0.1:8000/openapi.json) for the full request types.
 

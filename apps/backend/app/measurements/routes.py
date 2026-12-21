@@ -9,7 +9,8 @@ from fastapi import APIRouter, Header, HTTPException, Query, Request, Response
 from starlette.concurrency import run_in_threadpool
 
 from app.db import Dataset, engine
-from app.measurements.csv_import import import_csv, report
+from app.measurements.csv_import import import_csv
+from app.measurements.import_reports import read_import_report
 from app.measurements.models import ImportReport, Measurement, SavedMeasurement
 from app.measurements.store import MeasurementStore
 
@@ -109,4 +110,4 @@ async def upload_csv(
 @router.get("/ingestion-runs/{run_id}")
 def read_import(run_id: UUID, dataset: Dataset = Dataset.demo) -> ImportReport:
     with session(dataset) as store:
-        return report(store, run_id)
+        return read_import_report(store, run_id)
