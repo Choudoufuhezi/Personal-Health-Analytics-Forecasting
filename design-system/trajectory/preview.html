@@ -23,33 +23,56 @@
   </button>
 </div></header>
 <main class="wrap">
-  <div class="row intro"><h1>Design system</h1><span class="badge">Fictional data</span></div>
+  <div class="row intro">
+    <div><div class="title"><h1>Health overview</h1><span class="badge">Fictional data</span></div>
+      <p id="period"></p>
+    </div>
+    <div class="ranges" role="group" aria-label="Overview date range">
+      <button data-days="7" aria-label="7 days">7D</button>
+      <button data-days="14" aria-label="14 days">14D</button>
+      <button data-days="30" aria-label="30 days">30D</button>
+    </div>
+  </div>
   <div class="grid">
     <section>
-      <div class="row">
-        <h2>Body weight</h2>
-        <div class="ranges" role="group" aria-label="Chart range">
-          <button data-days="7" aria-label="7 days">7D</button>
-          <button data-days="14" aria-label="14 days">14D</button>
-          <button data-days="30" aria-label="30 days">30D</button>
-        </div>
-      </div>
+      <h2>Body weight</h2>
       <div class="number"><strong id="value"></strong> kg</div>
       <p id="summary" aria-live="polite"></p>
       <svg id="plot" role="img" aria-label="Body weight in kilograms by date. Exact values follow in the table."></svg>
       <div class="legend"><span><i></i>7-day average</span><span><i></i>Daily weight</span></div>
     </section>
+    <section class="stats">
+      <div class="row"><h2>Daily averages</h2><span class="unit">kcal / day</span></div>
+      <div id="metrics" aria-live="polite"></div>
+      <p>Balance uses only days with both values.</p>
+    </section>
     <section>
-      <div class="row"><h2>Daily log</h2><span class="unit">kg</span></div>
-      <div class="scroll" tabindex="0" role="region" aria-label="Daily weight history">
-        <table aria-label="Daily weight and rolling average in kilograms">
-          <thead><tr><th>Date</th><th>Weight</th><th>7D avg</th></tr></thead>
-          <tbody></tbody>
-        </table>
+      <div class="row"><h2>Energy comparison</h2><span class="unit">kcal</span></div>
+      <div class="legend"><span><b class="in"></b>Intake</span><span><b class="out"></b>Expenditure</span></div>
+      <svg id="energy" role="img" aria-label="Daily intake on the left and expenditure on the right. See daily log for exact values."></svg>
+      <div class="inspect">
+        <button id="prev" aria-label="Previous day">&lsaquo;</button>
+        <output id="day"></output>
+        <button id="next" aria-label="Next day">&rsaquo;</button>
       </div>
-      <p>— &nbsp; No measurement recorded</p>
+    </section>
+    <section>
+      <h2>Macronutrients</h2>
+      <p>Average grams per day</p>
+      <div id="macros"></div>
     </section>
   </div>
+  <section>
+    <div class="row"><h2>Daily log</h2><span class="unit">&mdash; &nbsp; Not recorded or unavailable</span></div>
+    <div class="scroll" tabindex="0" role="region" aria-label="Daily weight and nutrition history">
+      <table aria-label="Daily log">
+        <thead><tr><th>Date</th><th>Weight<br>kg</th><th>7D avg<br>kg</th>
+          <th>Intake<br>kcal</th><th>Expenditure<br>kcal</th><th>Balance<br>kcal</th>
+          <th>Protein<br>g</th><th>Carbs<br>g</th><th>Fat<br>g</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
   <h2 class="heading">Colour roles</h2>
   <div id="swatches"></div>
   <div class="grid">

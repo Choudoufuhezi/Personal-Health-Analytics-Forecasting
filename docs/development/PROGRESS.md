@@ -6,6 +6,8 @@
 
 ## Dashboard design study
 
+The interactive preview now combines weight, daily energy averages, paired bars, macronutrients and a shared log. Switch ranges or inspect June 27 to see how missing intake affects the balance. The June fixture is independent of the backend demo.
+
 The [design system](../../design-system/trajectory/MASTER.md) includes light and dark tokens and a [local preview](../../design-system/trajectory/preview.html). Open the HTML file directly in a browser. The chart uses fictional June measurements and a fixed scale. API integration, forecasts and a production dashboard remain future work.
 
 ## v0.0.3 - dbt and analytical data marts

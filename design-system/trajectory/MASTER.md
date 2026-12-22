@@ -52,6 +52,15 @@ The headline reports the final seven-day mean with weight_observations_7d out of
 
 Use a consistent axis across comparable windows, expanding to include all values in production. The preview fixes the axis for its fixture. The faint wash below the historical line carries no statistical meaning. For future forecasts remove the wash, mark the observation cutoff, label the dashed projection, and state the interval level and horizon. Never imply certainty or assign success and failure colours to body changes.
 
+## Energy and nutrition
+
+Use the same visible calendar range for all panels. On wide screens pair the weight trend with daily energy averages, then pair the energy comparison with macronutrients. Keep the full-width daily log beneath both rows. Stack in reading order on narrow screens. Keep the date column visible when scrolling through the log.
+
+- **Daily averages** - Show intake, expenditure and signed balance in kcal per day. Each average uses its own observed dates. Display coverage beside each value. For balance, average daily differences over paired dates only. Preserve zero and show a dash for missing data. Keep signs neutral.
+- **Comparison** - Pair intake on the left and expenditure on the right with a shared zero baseline. Use the intake and expenditure colour tokens. Omit missing bars. Allow direct day selection and previous/next buttons. Always show exact values as text.
+- **Macronutrients** - Compare average protein, carbohydrate and fat in grams with a common linear scale. Use independent coverage counts. Bar length represents grams, never a target percentage. Use the protein, carbs and fat tokens.
+- **Data** - The offline fixture uses 0 to 3,000 kcal and 0 to 300 g. Expand scales for larger values in production. Use [daily analytics](../../docs/analytics/ANALYTICS.md) for arbitrary ranges. Weekly results include whole intersecting weeks.
+
 ## Review before release
 
 Check normal text at 4.5 to 1 and informative marks at 3 to 1 in both themes. Keep hit targets at least 44 by 44 px with 8 px gaps. Confirm keyboard access, meaningful names, visible focus, 200% zoom and no horizontal page overflow at 320 px. Provide exact chart values in a table. Use 160 ms colour transitions and disable them for reduced motion. Verify missing, partial, stale, empty and failed states separately.

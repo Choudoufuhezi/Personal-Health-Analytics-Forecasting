@@ -6,6 +6,11 @@
   --secondary: #526579;
   --rule: #dce4eb;
   --trend: #00766c;
+  --intake: #385ac7;
+  --expenditure: #b46018;
+  --protein: #00766c;
+  --carbs: #526bd1;
+  --fat: #ba681f;
   --tint: #dff5ef;
   --point: #687e97;
   --estimate: #7350bf;
@@ -33,6 +38,11 @@
   --secondary: #abc0d1;
   --rule: #304357;
   --trend: #59ddc6;
+  --intake: #9cb4ff;
+  --expenditure: #ffc07c;
+  --protein: #59ddc6;
+  --carbs: #9cb4ff;
+  --fat: #ffc07c;
   --tint: #153f42;
   --point: #91a8c1;
   --estimate: #c3aaff;
