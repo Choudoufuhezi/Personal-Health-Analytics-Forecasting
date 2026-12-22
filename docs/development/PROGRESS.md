@@ -1,5 +1,9 @@
 # Development progress
 
+## v0.0.4 - Read-only dashboard
+
+The [React dashboard](DASHBOARD.md) uses the live local API. Overview, daily log and coverage share the selected dataset and date range. Compose serves it at http://127.0.0.1:5173. Local checks covered the production build, Vitest, browser layouts and interactions, the 48 backend tests and both dbt builds. A remote CI run is pending. The weight chart carries the final seven-day average forward one day as a visual reference only. Editing, uploads and forecasts remain future work.
+
 ## Daily nutrition backend
 
 [Daily totals](../api/NUTRITION.md) support intake, three macronutrients and optional expenditure. Revision 0002 extends both stores. Each dbt target passed 13 views and 18 tests. Local Compose checks passed Ruff, formatting, mypy and 48 backend tests. Demo API verification found 332 intake days and 327 paired days in 2025. Meals, food recognition, nutrition CSV import and dashboard integration remain future work.

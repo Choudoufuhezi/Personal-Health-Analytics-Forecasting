@@ -50,6 +50,22 @@ services:
       retries: 10
       start_period: 5s
 
+  dashboard:
+    build:
+      context: ./apps/frontend
+      additional_contexts:
+        design: ./design-system/trajectory
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${DASHBOARD_PORT:-5173}:80"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   test:
     profiles: [test]
     build:

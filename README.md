@@ -40,7 +40,7 @@ I hope that what begins as an attempt to understand and address my own struggles
 
 I am designing Trajectory as a local-first web app for exploring personal health trends, saving forecasts, and comparing them with later measurements.
 
-**Project status** — v0.0.3 adds daily health summaries, rolling weight trends, weekly statistics and data coverage to the local FastAPI backend. Manual body measurements, body CSV imports and [daily nutrition entries](docs/api/NUTRITION.md) feed live PostgreSQL views built with dbt. PostgreSQL stores demo and personal records in separate databases. A fictional year of body, activity, nutrition and sleep observations is included. The dashboard, forecasting and external integrations remain planned.
+**Project status** - v0.0.4 adds a [read-only React dashboard](docs/development/DASHBOARD.md) for weight, nutrition, energy balance, physical activity, sleep and data coverage. The dashboard reads FastAPI and dbt views over separate demo and personal PostgreSQL databases. Manual measurements, body CSV imports and [daily nutrition](docs/api/NUTRITION.md) are available through the API. Forecasting and external integrations remain planned.
 
 ### Run the backend
 
@@ -51,7 +51,7 @@ python scripts/setup.py
 docker compose up -d --build --wait
 ```
 
-Open [Swagger UI](http://127.0.0.1:8000/docs) or check [database status](http://127.0.0.1:8000/api/v1/status). The setup script creates local credentials once. Keep `.env` private. Run `docker compose down` to stop the containers and retain the database volume.
+Open the [dashboard](http://127.0.0.1:5173) to explore the fictional demo year. Open [Swagger UI](http://127.0.0.1:8000/docs) or check [database status](http://127.0.0.1:8000/api/v1/status). The setup script creates local credentials once. Keep `.env` private. Run `docker compose down` to stop the containers and retain the database volume.
 
 Explore the [analytics guide and data lineage](docs/analytics/ANALYTICS.md) or [check demo coverage](http://127.0.0.1:8000/api/v1/analytics/quality). Views update automatically after committed edits. Weight trends require the measured method.
 
@@ -120,7 +120,7 @@ flowchart TD
 
 | Area | Proposed tools |
 | --- | --- |
-| Web interface | React, TypeScript, Vite, Tailwind CSS, Apache ECharts |
+| Web interface | React, TypeScript, Vite, Tailwind CSS, Recharts, TanStack Query |
 | API and storage | Python, FastAPI, Pydantic, SQLAlchemy, Alembic, PostgreSQL |
 | Data pipelines and modeling | dbt Core, pandas, NumPy, statsmodels, scikit-learn |
 | Development and testing | Docker Compose, GitHub Actions, pytest, Vitest, Playwright |

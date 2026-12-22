@@ -1,5 +1,7 @@
 # Local HTTP API · v0.0.3
 
+The [dashboard](../development/DASHBOARD.md) consumes the existing profile and analytics GET routes. Its Compose proxy allows only these reads. Use the direct API port for writes.
+
 See [analytics API](../analytics/ANALYTICS.md) for four read endpoints with inclusive date filters, source selection and coverage definitions.
 
 Base URL is `http://127.0.0.1:8000` by default. See the running [OpenAPI schema](http://127.0.0.1:8000/openapi.json) for the full request types.

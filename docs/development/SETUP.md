@@ -1,6 +1,6 @@
-# Local development · v0.0.3
+# Local development · v0.0.4
 
-Install Docker with Compose v2 or later in Linux container mode and Python 3.10+ for local credential generation. The image supplies Python 3.12, uv and PostgreSQL runs in a separate container. No host PostgreSQL, Google account or paid API is required.
+Install Docker with Compose v2.17 or later in Linux container mode and Python 3.10+ for local credential generation. The image supplies Python 3.12, uv and PostgreSQL runs in a separate container. No host PostgreSQL, Google account or paid API is required.
 
 ## Start from the repository root
 
@@ -15,6 +15,10 @@ Invoke-RestMethod http://127.0.0.1:8000/api/v1/status
 The first lines work in a POSIX shell too. Substitute `python3` and `curl -fsS` as needed. Make users can run `make up`. The first build downloads images and packages. [Swagger UI](http://127.0.0.1:8000/docs) loads assets from a CDN. [OpenAPI JSON](http://127.0.0.1:8000/openapi.json) is local.
 
 The setup script creates .env with separate random passwords and leaves any existing file alone. Keep it private. If port 8000 is busy, change API_PORT in .env and recreate the API service. Never publish resolved Compose configuration. The database creates roles only on first volume initialization. Replacing .env later does not rotate those roles. Keep the original file with protected backups.
+
+## Dashboard
+
+Open [Trajectory](http://127.0.0.1:5173) after startup. Set DASHBOARD_PORT in .env to change the host port. The dashboard service uses the internal API port, independent of API_PORT. See [dashboard development](DASHBOARD.md) for local Node commands, data handling and limitations.
 
 ## Nutrition upgrade
 

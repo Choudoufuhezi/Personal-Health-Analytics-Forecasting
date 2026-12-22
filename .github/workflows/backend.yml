@@ -17,6 +17,8 @@ jobs:
       - name: Check readiness and repeat initialization
         run: |
           curl -fsS http://127.0.0.1:8000/api/v1/status
+          curl -fsS http://127.0.0.1:5173/ | grep -q Trajectory
+          curl -fsS 'http://127.0.0.1:5173/api/v1/profile?dataset=demo' | jq -e '.dataset == "demo"'
           docker compose run --rm --no-deps init
           docker compose exec -T db psql -U postgres -d trajectory_personal -Atc 'SELECT count(*) FROM raw.source_records' | grep -x 0
           curl -fsS 'http://127.0.0.1:8000/api/v1/analytics/daily?dataset=personal' | jq -e 'length == 0'

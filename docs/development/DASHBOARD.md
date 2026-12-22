@@ -1,0 +1,35 @@
+# Trajectory dashboard · v0.0.4
+
+Start the [local stack](SETUP.md) and open [Trajectory](http://127.0.0.1:5173). The interface starts in Demo on every page load. Use the dataset menu to switch to Personal. Data entry stays in the [local API](../api/API_CONTRACTS.md) for now.
+
+## Explore
+
+- **Overview** shows weight, energy, macronutrients, activity and sleep. The date presets end on the last day in the selected history. Select Custom to include specific calendar dates. The API clips the range to available history. The dashboard shows that actual span if it differs.
+- **Daily log** lists dates newest first. Scroll horizontally on smaller screens. A dash means unavailable. A zero is a recorded value.
+- **Coverage** gives each metric's observed days over the same in-range calendar days.
+- **Refresh** reloads the profile and history and resets to the latest 30 days. Changing databases also resets the dates. Theme and navigation are session UI state. The app stores no readings in browser storage.
+
+The energy chart shows intake on the left and expenditure on the right. Choose a pair or use the previous and next buttons for exact daily values. Narrow screens can scroll the chart. Balance uses the average of signed daily differences on paired days. The macro scale compares grams without setting targets. The weight panel uses server-computed trailing averages, including observations before the selected window. A hollow marker and dashed segment carry the last available window's mean to the following calendar date when the final day has a mean. It is a visual reference only, excluded from readings, summary statistics and coverage. Fewer than four measured days in the range suppress the chart.
+
+## Data path
+
+The React client uses TanStack Query and the existing [analytics API](../analytics/ANALYTICS.md). Profile and weekly summaries supply the weight visibility preference and the first and last available dates. Daily, body-trends and quality use the selected range. No weekly average is used to approximate a custom range.
+
+Dataset and date range are part of the query keys. Switching databases unmounts the previous dashboard and cancels pending fetches. When hide_weight is true the client skips body-trends and hides weight in all views. This is a display preference. Daily and weekly payloads still contain weight fields. The application is for a trusted single-user machine.
+
+Compose builds the UI with Node and serves static files through nginx on loopback. The web proxy permits reads of profile and the four analytics routes. The API remains separately available on port 8000. The dashboard does not support edits, uploads, forecasts or live wearable integrations. The standalone [design preview](../../design-system/trajectory/preview.html) still uses a separate fictional fixture.
+
+## Development
+
+Use a recent Docker Compose v2 with additional build context support (2.17 or newer). The UI image runs Vitest, TypeScript and Vite during its build. No host Node installation is needed for Compose. To develop with hot reload, keep the API running on port 8000, stop the dashboard container and run the following from the repository root with Node 22.18 or newer.
+
+```powershell
+docker compose stop dashboard
+Set-Location apps/frontend
+npm.cmd ci
+npm.cmd test
+npm.cmd run build
+npm.cmd run dev
+```
+
+On macOS or Linux use cd and npm. End the development server before restarting the dashboard container. To verify the UI, check a short and a long date range, a custom range outside history, the three tabs, an empty profile, hidden weight, error recovery, and both themes. Use fictional data for tests.
