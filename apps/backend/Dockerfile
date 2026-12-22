@@ -12,6 +12,7 @@ USER trajectory
 CMD ["pytest", "-q"]
 
 FROM base AS runtime
+RUN install -d -m 700 -o trajectory -g trajectory /home/trajectory/google
 COPY . .
 USER trajectory
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]

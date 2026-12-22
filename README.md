@@ -40,7 +40,7 @@ I hope that what begins as an attempt to understand and address my own struggles
 
 I am designing Trajectory as a local-first web app for exploring personal health trends, saving forecasts, and comparing them with later measurements.
 
-**Project status** - v0.0.4 adds a [read-only React dashboard](docs/development/DASHBOARD.md) for weight, nutrition, energy balance, physical activity, sleep and data coverage. The dashboard reads FastAPI and dbt views over separate demo and personal PostgreSQL databases. Manual measurements, body CSV imports and [daily nutrition](docs/api/NUTRITION.md) are available through the API. Forecasting and external integrations remain planned.
+**Project status** - v0.0.4 adds a [read-only React dashboard](docs/development/DASHBOARD.md) for weight, nutrition, energy balance, physical activity, sleep and data coverage. The dashboard reads FastAPI and dbt views over separate demo and personal PostgreSQL databases. Manual measurements, body CSV imports and [daily nutrition](docs/api/NUTRITION.md) are available through the API. [Google sign-in](docs/integrations/GOOGLE_LOGIN.md) protects Personal records. Optional Google Health consent is implemented. Device imports and forecasting remain planned.
 
 ### Run the backend
 
@@ -50,6 +50,8 @@ With Docker Compose and Python installed, run these commands from the repository
 python scripts/setup.py
 docker compose up -d --build --wait
 ```
+
+Demo works without Google. For Personal, complete [local Google setup](docs/integrations/GOOGLE_LOGIN.md).
 
 Open the [dashboard](http://127.0.0.1:5173) to explore the fictional demo year. Open [Swagger UI](http://127.0.0.1:8000/docs) or check [database status](http://127.0.0.1:8000/api/v1/status). The setup script creates local credentials once. Keep `.env` private. Run `docker compose down` to stop the containers and retain the database volume.
 

@@ -1,8 +1,25 @@
 # Local HTTP API · v0.0.3
 
-The [dashboard](../development/DASHBOARD.md) consumes the existing profile and analytics GET routes. Its Compose proxy allows only these reads. Use the direct API port for writes.
+The [dashboard](../development/DASHBOARD.md) consumes the existing profile and analytics GET routes. Its Compose proxy also serves Google authorization routes. Use the direct API port for writes.
 
 See [analytics API](../analytics/ANALYTICS.md) for four read endpoints with inclusive date filters, source selection and coverage definitions.
+
+## Personal access
+
+All requests selecting dataset=personal require the local owner session, including reads, CSV uploads and writes through the direct API. Missing or expired sessions return 401. Demo remains available without login. See [Google setup](../integrations/GOOGLE_LOGIN.md).
+
+| Method under /api/v1/google | Purpose |
+| --- | --- |
+| GET /status | Configuration flag, session flag, granted activity and sleep permissions, dashboard URL |
+| POST /login | Start OpenID Connect for the configured owner |
+| POST /connect | Request optional read-only Google Health grants for that owner |
+| GET /callback | Consume a single-use authorization response and redirect to the dashboard |
+| POST /logout | End the local session |
+| POST /disconnect | Revoke the saved Google grant while retaining local history |
+
+Submit POST actions as browser forms from the configured dashboard origin. OAuth tokens never appear in JSON responses.
+
+## Application routes
 
 Base URL is `http://127.0.0.1:8000` by default. See the running [OpenAPI schema](http://127.0.0.1:8000/openapi.json) for the full request types.
 

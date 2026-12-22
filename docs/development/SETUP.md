@@ -18,6 +18,8 @@ The setup script creates .env with separate random passwords and leaves any exis
 
 ## Dashboard
 
+Demo is open locally. Personal API reads and writes now require [Google sign-in](../integrations/GOOGLE_LOGIN.md). No Google credentials are needed for demo or the test suite.
+
 Open [Trajectory](http://127.0.0.1:5173) after startup. Set DASHBOARD_PORT in .env to change the host port. The dashboard service uses the internal API port, independent of API_PORT. See [dashboard development](DASHBOARD.md) for local Node commands, data handling and limitations.
 
 ## Nutrition upgrade

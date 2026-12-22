@@ -1,5 +1,9 @@
 # Development progress
 
+## Google identity and Health consent
+
+[Google sign-in](../integrations/GOOGLE_LOGIN.md) now gates Personal reads and writes. Demo stays open. Optional Google Health consent stores encrypted grants separately from observations. Compose build, 52 backend tests, both dbt targets, the local setup helper with fictional credentials and browser checks passed. Identity and grant tests used simulated responses. Live account authorization, provider reads and Fitbit imports are pending.
+
 ## v0.0.4 - Read-only dashboard
 
 The [React dashboard](DASHBOARD.md) uses the live local API. Overview, daily log and coverage share the selected dataset and date range. Compose serves it at http://127.0.0.1:5173. Local checks covered the production build, Vitest, browser layouts and interactions, the 48 backend tests and both dbt builds. A remote CI run is pending. The weight chart carries the final seven-day average forward one day as a visual reference only. Editing, uploads and forecasts remain future work.

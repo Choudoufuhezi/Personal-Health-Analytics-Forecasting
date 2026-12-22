@@ -38,6 +38,15 @@ services:
 
   api:
     <<: *app
+    environment:
+      <<: *credentials
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_OWNER_EMAIL: ${GOOGLE_OWNER_EMAIL:-}
+      GOOGLE_TOKEN_KEY: ${GOOGLE_TOKEN_KEY:-}
+      DASHBOARD_PORT: ${DASHBOARD_PORT:-5173}
+    volumes:
+      - google_account:/home/trajectory/google
     depends_on:
       dbt:
         condition: service_completed_successfully
@@ -80,3 +89,4 @@ services:
 
 volumes:
   pgdata:
+  google_account:

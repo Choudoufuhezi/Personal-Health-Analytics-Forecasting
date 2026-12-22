@@ -11,6 +11,7 @@ import {
   Sun,
 } from 'lucide-react'
 import { dateLabel, history, overview, shift, type Dataset } from './health'
+import { GoogleAccount, result } from './GoogleAccount'
 import { DailyLog, Quality } from './Tables'
 import './style.css'
 
@@ -186,7 +187,9 @@ function Dashboard({ dataset, tab }: { dataset: Dataset; tab: Tab }) {
 }
 
 function App() {
-  const [dataset, setDataset] = useState<Dataset>('demo')
+  const [dataset, setDataset] = useState<Dataset>(
+    result && result !== 'signed_out' ? 'personal' : 'demo',
+  )
   const [tab, setTab] = useState<Tab>('Overview')
   const [dark, setDark] = useState(matchMedia('(prefers-color-scheme: dark)').matches)
   const [version, refresh] = useState(0)
@@ -241,7 +244,13 @@ function App() {
         </div>
       </header>
       <main className="wrap">
-        <Dashboard key={dataset + version} dataset={dataset} tab={tab} />
+        {dataset === 'personal' ? (
+          <GoogleAccount key={version}>
+            <Dashboard dataset={dataset} tab={tab} />
+          </GoogleAccount>
+        ) : (
+          <Dashboard key={version} dataset={dataset} tab={tab} />
+        )}
         <footer className="flex flex-wrap justify-between gap-3">
           <span>
             {dataset === 'demo' ? 'Demo · Fictional records' : 'Personal · Local records'} · Read only

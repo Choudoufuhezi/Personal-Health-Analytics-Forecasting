@@ -1,6 +1,6 @@
 # Body measurements and CSV imports · v0.0.2
 
-Use [Swagger UI](http://127.0.0.1:8000/docs) on the local machine. Every write requires an explicit `dataset=demo` or `dataset=personal`. Reads default to demo. Examples use fictional data. Only use the demo store for experiments. This service has no login or permanent erase endpoint.
+Use [Swagger UI](http://127.0.0.1:8000/docs) on the local machine. Every write requires an explicit `dataset=demo` or `dataset=personal`. Reads default to demo. Examples use fictional data. Only use the demo store for experiments. Personal requires [Google sign-in](../integrations/GOOGLE_LOGIN.md). Permanent erasure remains planned.
 
 ## Record, correct and remove a measurement
 

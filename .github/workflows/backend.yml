@@ -21,7 +21,7 @@ jobs:
           curl -fsS 'http://127.0.0.1:5173/api/v1/profile?dataset=demo' | jq -e '.dataset == "demo"'
           docker compose run --rm --no-deps init
           docker compose exec -T db psql -U postgres -d trajectory_personal -Atc 'SELECT count(*) FROM raw.source_records' | grep -x 0
-          curl -fsS 'http://127.0.0.1:8000/api/v1/analytics/daily?dataset=personal' | jq -e 'length == 0'
+          test "$(curl -s -o /dev/null -w '%{http_code}' 'http://127.0.0.1:8000/api/v1/analytics/daily?dataset=personal')" = 401
           curl -fsS 'http://127.0.0.1:8000/api/v1/analytics/daily?dataset=demo' | jq -e 'length == 365'
           curl -fsS 'http://127.0.0.1:8000/api/v1/analytics/quality' | jq -e 'any(.[]; .metric == "weight" and .observed_days == 312)'
       - name: Show dbt failures

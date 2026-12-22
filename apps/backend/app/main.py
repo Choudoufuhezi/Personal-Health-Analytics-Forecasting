@@ -6,6 +6,8 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.analytics import router as analytics_router
 from app.db import Dataset, check_identity, engine
+from app.google_auth import router as google_router
+from app.google_auth import session_owner
 from app.measurements.routes import router as measurements_router
 from app.nutrition import router as nutrition_router
 from app.profiles import router as profile_router
@@ -19,6 +21,12 @@ async def local_only(request: Request, call_next):
     origin = request.headers.get("origin")
     if origin and origin != f"{request.url.scheme}://{request.url.netloc}":
         return JSONResponse({"detail": "Origin rejected"}, status_code=403)
+    if "personal" in request.query_params.getlist("dataset") and not session_owner(request):
+        return JSONResponse(
+            {"detail": "Google sign-in required"},
+            status_code=401,
+            headers={"Cache-Control": "no-store"},
+        )
     response = await call_next(request)
     response.headers["Cache-Control"] = "no-store"
     return response
@@ -46,6 +54,7 @@ def status():
     return {"status": "ok", "databases": versions}
 
 
+app.include_router(google_router)
 app.include_router(profile_router)
 app.include_router(measurements_router)
 app.include_router(nutrition_router)

@@ -1,6 +1,6 @@
 # Fitbit Air via Google Health
 
-**Reviewed 2026-12-21 · Documentation review only.** No Google account was connected and no personal records were queried. These are provider endpoints. Trajectory has no running connector yet.
+**Reviewed 2026-12-21 · Documentation review only.** No Google account was connected and no personal records were queried. These are provider endpoints. The [OAuth flow](GOOGLE_LOGIN.md) is implemented and tested with simulated Google responses. The data connector remains planned.
 
 **Decision proposed for Trajectory** — Start with read-only daily steps and sleep sessions. Test seven complete days before importing 90. Add distance and total energy after checking units and source coverage. Defer heart-rate samples until the database can preserve them.
 
@@ -13,7 +13,7 @@ Use the stable Google Health API v4 and Google OAuth 2.0. The [API overview](htt
 ## Access and cost
 
 1. Follow [Cloud and OAuth setup](https://developers.google.com/health/setup). Enable Google Health API in a development project, configure an External audience in Testing, and add the personal Google Account linked to Google Health. Workspace accounts cannot authorize these records. There is no isolated provider sandbox.
-2. For the proposed FastAPI flow, register a web client with an exact local callback URI. Use a server-side authorization code exchange, validate state, request offline access and keep tokens out of browser storage, URLs in logs and Git. Follow [Google's web server flow](https://developers.google.com/identity/protocols/oauth2/web-server).
+2. For the FastAPI flow, register a web client with an exact local callback URI. Use a server-side authorization code exchange, validate state, request offline access and keep tokens out of browser storage, URLs in logs and Git. Follow [Google's web server flow](https://developers.google.com/identity/protocols/oauth2/web-server).
 3. Request only the enabled [read scopes](https://developers.google.com/health/scopes). Append each suffix below, including its leading dot, to `https://www.googleapis.com/auth/googlehealth`. Record the actual grants. A denied scope disables only its metrics.
 
 | Key | Suffix | When to ask |

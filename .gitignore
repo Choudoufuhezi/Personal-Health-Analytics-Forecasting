@@ -17,6 +17,7 @@ data/
 *.sql.gz
 node_modules/
 dist/
+client_secret*.json
 *.pem
 *.key
 *.csv

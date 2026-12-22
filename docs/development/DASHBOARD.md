@@ -1,6 +1,6 @@
 # Trajectory dashboard · v0.0.4
 
-Start the [local stack](SETUP.md) and open [Trajectory](http://127.0.0.1:5173). The interface starts in Demo on every page load. Use the dataset menu to switch to Personal. Data entry stays in the [local API](../api/API_CONTRACTS.md) for now.
+Start the [local stack](SETUP.md) and open [Trajectory](http://127.0.0.1:5173). The interface starts in Demo except when returning from [Google sign-in or consent](../integrations/GOOGLE_LOGIN.md). Personal requires a verified owner session. Use the dataset menu to switch to Personal. Data entry stays in the [local API](../api/API_CONTRACTS.md) for now.
 
 ## Explore
 
@@ -17,7 +17,7 @@ The React client uses TanStack Query and the existing [analytics API](../analyti
 
 Dataset and date range are part of the query keys. Switching databases unmounts the previous dashboard and cancels pending fetches. When hide_weight is true the client skips body-trends and hides weight in all views. This is a display preference. Daily and weekly payloads still contain weight fields. The application is for a trusted single-user machine.
 
-Compose builds the UI with Node and serves static files through nginx on loopback. The web proxy permits reads of profile and the four analytics routes. The API remains separately available on port 8000. The dashboard does not support edits, uploads, forecasts or live wearable integrations. The standalone [design preview](../../design-system/trajectory/preview.html) still uses a separate fictional fixture.
+Compose builds the UI with Node and serves static files through nginx on loopback. The web proxy permits the Google account endpoints and read access to profile and the four analytics routes. The API remains separately available on port 8000. The dashboard does not support edits, uploads, forecasts or live wearable integrations. The standalone [design preview](../../design-system/trajectory/preview.html) still uses a separate fictional fixture.
 
 ## Development
 
