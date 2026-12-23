@@ -13,6 +13,7 @@ import {
   Area,
   Bar,
   CartesianGrid,
+  Cell,
   ComposedChart,
   Line,
   ReferenceLine,
@@ -29,7 +30,12 @@ function Plot({
   rows,
   mode,
   select,
-}: Rows & { select?: (i: number) => void; mode: 'weight' | 'energy' | 'steps' | 'sleep' }) {
+  sleepMean,
+}: Rows & {
+  select?: (i: number) => void
+  mode: 'weight' | 'energy' | 'steps' | 'sleep'
+  sleepMean?: number
+}) {
   const energy = mode === 'energy'
   const weight = mode === 'weight'
   const last = rows.at(-1)!
@@ -160,6 +166,24 @@ function Plot({
               radius={[3, 3, 0, 0]}
               maxBarSize={26}
               isAnimationActive={false}
+            >
+              {sleepMean !== undefined &&
+                rows.map(({ date, sleep_hours }) => (
+                  <Cell
+                    key={date}
+                    fillOpacity={sleep_hours !== null && sleep_hours < sleepMean ? 0.5 : 1}
+                  />
+                ))}
+            </Bar>
+          )}
+          {sleepMean !== undefined && (
+            <ReferenceLine
+              y={sleepMean}
+              stroke="var(--ink)"
+              strokeDasharray="6 4"
+              strokeWidth={1.5}
+              zIndex={500}
+              pointerEvents="none"
             />
           )}
         </ComposedChart>
@@ -345,7 +369,21 @@ function Context({ rows, sleep }: Rows & { sleep: boolean }) {
     <section>
       <div className="split">
         <h2>{sleep ? 'Sleep' : 'Physical activity'}</h2>
-        {sleep ? <Moon size={20} /> : <Footprints size={20} />}
+        {sleep ? (
+          <div className="legend">
+            {mean !== null && (
+              <span>
+                <svg width="26" height="4" aria-hidden="true">
+                  <path d="M0 2H26" stroke="var(--ink)" strokeDasharray="6 4" strokeWidth={1.5} />
+                </svg>
+                {rows.length}-day average
+              </span>
+            )}
+            <Moon size={20} />
+          </div>
+        ) : (
+          <Footprints size={20} />
+        )}
       </div>
       <div className="headline">
         <strong>{number(mean, sleep ? 1 : 0)}</strong> {sleep ? 'hours' : 'steps'} / day
@@ -354,7 +392,9 @@ function Context({ rows, sleep }: Rows & { sleep: boolean }) {
         {count}/{rows.length} days recorded
         {!sleep && active.count > 0 && ' · ' + number(active.mean) + ' active min/day'}
       </p>
-      {count > 0 && <Plot rows={rows} mode={sleep ? 'sleep' : 'steps'} />}
+      {mean !== null && (
+        <Plot rows={rows} mode={sleep ? 'sleep' : 'steps'} sleepMean={sleep ? mean : undefined} />
+      )}
     </section>
   )
 }
