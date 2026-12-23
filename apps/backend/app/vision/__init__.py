@@ -1,0 +1,1 @@
+"""Pluggable meal photo recognition."""

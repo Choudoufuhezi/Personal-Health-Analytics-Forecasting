@@ -2,7 +2,7 @@
 
 ## Meal photo preview
 
-The [read-only CLI](../integrations/MEAL_PREVIEW.md) supports optional Gemini suggestions, reviewed USDA matches and meal totals. A public cooked rice search and detail lookup ran against USDA. Gemini responses were simulated. Live photo accuracy and cost remain unverified. Compose checks passed with 61 backend tests. No meal persistence or dashboard upload yet.
+The [read-only CLI](../integrations/MEAL_PREVIEW.md) supports optional Gemini and OpenAI-compatible suggestions, reviewed USDA matches and meal totals. A public cooked rice search and detail lookup ran against USDA. Vision providers were tested with simulated responses only. Live photo accuracy and cost remain unverified. Compose checks passed with 74 backend tests. No meal persistence or dashboard upload yet.
 
 ## Google Health import
 

@@ -36,6 +36,6 @@ For a read-only example, compare [the original totals](http://127.0.0.1:8000/api
 
 ## Scope
 
-The [meal preview](../integrations/MEAL_PREVIEW.md) runs separately from these routes and does not submit its estimates.
+The [meal preview](../integrations/MEAL_PREVIEW.md) uses a configurable vision provider, runs separately from these routes and does not submit its estimates.
 
 Only enter complete totals for the fields you know. The service cannot determine whether all meals were logged. It does not infer missing values, process food photos, import nutrition CSVs or estimate future weight. The body CSV endpoint remains specific to body measurements.

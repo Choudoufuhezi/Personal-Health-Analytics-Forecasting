@@ -18,7 +18,24 @@ The manual path asks permission to contact [USDA FoodData Central](https://fdc.n
 
 ## Review a photo
 
-Set GEMINI_API_KEY and GEMINI_MODEL in the local process environment. Choose a currently available [Gemini model](https://ai.google.dev/gemini-api/docs/models) supporting [image input](https://ai.google.dev/gemini-api/docs/image-understanding) and [structured output](https://ai.google.dev/gemini-api/docs/structured-output). Google sign-in credentials do not provide this key. Review [pricing and data use](https://ai.google.dev/gemini-api/docs/pricing) before opting in. Keep secrets out of source files and command history.
+Choose one vision provider in the repository root .env (see .env.example). Process variables take precedence. Keep credentials out of version control. Manual and demo modes require no vision model.
+
+| VISION_PROVIDER | VISION_MODEL | Credentials and destination |
+| --- | --- | --- |
+| gemini (default) | Gemini model ID, falls back to GEMINI_MODEL | GEMINI_API_KEY for Google. Google sign-in credentials cannot be used here. |
+| openai | OpenAI model ID | OPENAI_API_KEY for https://api.openai.com/v1 only. Leave VISION_BASE_URL empty. |
+| openai_compatible | Model ID served by your deployment | VISION_BASE_URL including the API prefix. VISION_API_KEY is optional for servers without authentication. |
+
+For example, to use a compatible local server, replace the example model with a deployed model.
+
+```dotenv
+VISION_PROVIDER=openai_compatible
+VISION_MODEL=your-local-vision-model
+VISION_BASE_URL=http://127.0.0.1:11434/v1
+VISION_API_KEY=
+```
+
+Custom servers must accept [Chat Completions image inputs](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create) and [strict JSON schema output](https://developers.openai.com/api/docs/guides/structured-outputs). The client appends /chat/completions. Use HTTPS except for loopback. If overriding a custom URL in the shell, supply the matching key there too. No automatic fallback sends photos to another provider. For Gemini check [image input](https://ai.google.dev/gemini-api/docs/image-understanding) and [structured output](https://ai.google.dev/gemini-api/docs/structured-output) support. Review your provider's terms and costs first.
 
 ```powershell
 Push-Location apps/backend
@@ -26,9 +43,9 @@ Push-Location apps/backend
 Pop-Location
 ```
 
-1. Choose a still JPEG or PNG up to 10 MB and 25 megapixels. The command corrects orientation, limits the longest side to 1536 pixels and re-encodes without original metadata in memory. Visible image content remains. Only an explicit y sends the image and food prompt to Google.
+1. Choose a still JPEG or PNG up to 10 MB and 25 megapixels. The command corrects orientation, limits the longest side to 1536 pixels and re-encodes without original metadata in memory. Visible image content remains. Only an explicit y sends the image and food prompt to the displayed destination.
 2. Review guesses, portion ranges and unresolved ingredients. A separate y enables USDA lookups. Edit each search before sending it, or type - to skip. Only the search text and selected ID go to USDA along with API authentication. Confirm the food and enter grams. Include overlooked foods and cooking oil manually.
-3. Read the JSON in the terminal. It includes the original analysis, selected SR Legacy IDs, retrieval times, nutrients per 100 g, portions and totals for reviewed items only. Unknown nutrients remain null through aggregation. No photos or results are written by the tool. Treat terminal history and redirected output as private.
+3. Read the JSON in the terminal. It includes provider, requested model, model_version (the returned identifier or null, possibly an alias), the original analysis, selected SR Legacy IDs, retrieval times, nutrients per 100 g, portions and totals for reviewed items only. Unknown nutrients remain null through aggregation. No photos or results are written by the tool. Treat terminal history and redirected output as private.
 
 ## Validation
 

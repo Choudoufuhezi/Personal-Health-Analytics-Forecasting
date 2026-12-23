@@ -9,17 +9,24 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 import httpx
+from dotenv import dotenv_values
 from PIL import Image
 
-from app.meal_providers import (
-    NUTRIENTS,
-    Candidate,
-    Nutrients,
-    clean_photo,
-    per_100g,
-    recognize,
-    search,
-)
+from app.meal_providers import NUTRIENTS, Nutrients, clean_photo, per_100g, search
+from app.vision.factory import ConfigurationError, get_vision_provider
+from app.vision.schemas import Candidate
+
+
+def settings() -> dict[str, str]:
+    path = Path(__file__).resolve().parent.parent.parent.parent / ".env"
+    values = dotenv_values(path, interpolate=False)
+    config = {k: v for k, v in values.items() if v is not None}
+    # Keep a custom key paired with its endpoint when overriding the file.
+    if "VISION_BASE_URL" in os.environ and os.environ["VISION_BASE_URL"] != config.get(
+        "VISION_BASE_URL"
+    ):
+        config.pop("VISION_API_KEY", None)
+    return {**config, **os.environ}
 
 
 def portion(values: Nutrients, grams: Decimal) -> Nutrients:
@@ -98,7 +105,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--photo", type=Path, help="Local JPEG or PNG")
-    mode.add_argument("--manual", action="store_true", help="Skip Gemini and search USDA")
+    mode.add_argument("--manual", action="store_true", help="Skip photo analysis and search USDA")
     mode.add_argument("--demo", action="store_true", help="Offline fictional calculation")
     args = parser.parse_args()
     if args.demo:
@@ -111,30 +118,39 @@ def main() -> None:
         print(json.dumps({"offline_example_150g": display(portion(sample, Decimal(150)))}))
         return
 
+    config = settings()
     suggestions = []
     report: dict = {"source": "USDA SR Legacy", "items": []}
     if args.photo:
-        key = os.getenv("GEMINI_API_KEY")
-        model = os.getenv("GEMINI_MODEL")
-        if not key or not model:
-            raise SystemExit("Set GEMINI_API_KEY and GEMINI_MODEL locally or use --manual.")
+        try:
+            provider = get_vision_provider(config)
+        except ConfigurationError as error:
+            raise SystemExit(f"{error} Or use --manual.") from None
         photo = clean_photo(args.photo)
-        if (
-            ask(f"Send resized photo without metadata to Google ({model})? Charges may apply [y/N]")
-            != "y"
-        ):
+        consent = (
+            f"Send resized photo without metadata to {provider.destination} "
+            f"({provider.name}, {provider.model})? Charges may apply [y/N]"
+        )
+        if ask(consent) != "y":
             return
-        with httpx.Client(timeout=60) as vision:
-            analysis = recognize(vision, photo, key, model)
+        result = provider.recognize(photo)
+        analysis = result.suggestions
         suggestions = analysis.items
-        report.update(model=model, analysis=analysis.model_dump())
+        report.update(
+            provider=provider.name,
+            model=provider.model,
+            model_version=result.model_version,
+            analysis=analysis.model_dump(),
+        )
         print("Check ingredients and portions:", ascii(analysis.uncertainties), file=sys.stderr)
         if not suggestions:
             print("No foods recognized. Add manually if appropriate.", file=sys.stderr)
 
     if ask("Send food search terms and selected IDs to USDA? [y/N]") != "y":
         return
-    with httpx.Client(timeout=20, params={"api_key": os.getenv("FDC_API_KEY") or "DEMO_KEY"}) as db:
+    with httpx.Client(
+        timeout=20, params={"api_key": config.get("FDC_API_KEY") or "DEMO_KEY"}
+    ) as db:
         for suggestion in suggestions:
             if item := review(db, suggestion):
                 report["items"].append(item)

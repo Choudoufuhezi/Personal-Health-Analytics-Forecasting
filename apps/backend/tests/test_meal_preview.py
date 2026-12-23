@@ -1,6 +1,7 @@
 import base64
 import io
 import json
+import os
 import sys
 from decimal import Decimal
 
@@ -9,11 +10,15 @@ import pytest
 from PIL import Image
 
 from app import meal_preview as preview
-from app.meal_providers import Candidate, clean_photo
+from app.meal_providers import clean_photo
+from app.vision.schemas import Candidate
 
 
 @pytest.fixture
 def photo(tmp_path, monkeypatch):
+    monkeypatch.setattr(preview, "settings", lambda: dict(os.environ))
+    monkeypatch.setenv("VISION_PROVIDER", "gemini")
+    monkeypatch.delenv("VISION_MODEL", raising=False)
     file = tmp_path / "test.jpg"
     exif = Image.Exif()
     exif[270] = "fictional-secret"
@@ -43,7 +48,7 @@ def test_photo_review(photo, monkeypatch, capsys):
             guess = {"food": "stew", "low_g": 100, "high_g": 200}
             text = json.dumps({"items": [guess], "uncertainties": ["oil"]})
             data = {"finishReason": "STOP", "content": {"parts": [{"text": text}]}}
-            return httpx.Response(200, json={"candidates": [data]})
+            return httpx.Response(200, json={"candidates": [data], "modelVersion": "test-v2"})
         assert request.url.host == "api.nal.usda.gov"
         assert request.url.params["api_key"] == "food-test"
         assert "x-goog-api-key" not in request.headers
@@ -68,6 +73,8 @@ def test_photo_review(photo, monkeypatch, capsys):
     monkeypatch.setattr(preview, "ask", lambda _: next(answers))
     preview.main()
     report = json.loads(capsys.readouterr().out)
+    assert report["provider"] == "gemini"
+    assert report["model_version"] == "test-v2"
     assert report["items"][0]["suggestion"]["food"] == "stew"
     assert report["items"][0]["food"] == "Sample soup"
     assert report["meal_estimate"] == {
