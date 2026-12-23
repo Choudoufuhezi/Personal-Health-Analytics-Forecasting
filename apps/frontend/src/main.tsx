@@ -14,6 +14,7 @@ import { dateLabel, history, overview, shift, type Dataset } from './health'
 import { GoogleAccount, result } from './GoogleAccount'
 import { DailyLog, Quality } from './Tables'
 import './style.css'
+import { MealLogger } from './MealLogger'
 
 const Charts = lazy(() => import('./Charts'))
 const client = new QueryClient({
@@ -112,7 +113,7 @@ function Dashboard({ dataset, tab }: { dataset: Dataset; tab: Tab }) {
       <Status
         message={
           dataset === 'personal'
-            ? 'No personal records yet. Add measurements through the local API or switch to Demo.'
+            ? 'No chart data yet. Sync Fitbit, add measurements through the API or switch to Demo.'
             : 'No demo records yet. Run the Compose initialization first.'
         }
       />
@@ -246,6 +247,7 @@ function App() {
       <main className="wrap">
         {dataset === 'personal' ? (
           <GoogleAccount key={version}>
+            {tab === 'Overview' && <MealLogger />}
             <Dashboard dataset={dataset} tab={tab} />
           </GoogleAccount>
         ) : (
@@ -253,7 +255,8 @@ function App() {
         )}
         <footer className="flex flex-wrap justify-between gap-3">
           <span>
-            {dataset === 'demo' ? 'Demo · Fictional records' : 'Personal · Local records'} · Read only
+            {dataset === 'demo' ? 'Demo · Fictional records' : 'Personal · Local records'}
+            {dataset === 'demo' && ' · Read only'}
           </span>
           {tab === 'Overview' && (
             <button

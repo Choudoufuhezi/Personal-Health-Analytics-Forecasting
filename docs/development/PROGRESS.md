@@ -1,5 +1,9 @@
 # Development progress
 
+## Frontend upload and review
+
+[Personal meal logging](DASHBOARD.md#log-a-meal) supports local photo preview, opt-in analysis, corrections and USDA lookups, portion changes, confirmed saves and recent meals. The dashboard build and nine frontend tests passed. Headless Edge exercised fictional responses for a corrected suggestion, rate limiting, retry with the same submission key and narrow layouts. Unauthenticated listing returned 401. Live provider calls and personal writes were skipped. Daily aggregation remains pending.
+
 ## Photo analysis API
 
 [Personal previews](../api/MEALS.md#photo-analysis) now expose the destination, photo analysis, reviewed USDA search and selected food portions. The dashboard proxy forwards preview requests. Simulated providers and a fictional image verified the handoff to a rollback-only meal save. Compose checks passed with 113 backend tests. The formatting check excluded the existing missing newline in app/measurements/models.py. Live external inference through HTTP, the upload UI and daily aggregation remain unverified or pending.

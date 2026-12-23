@@ -1,6 +1,14 @@
 # Trajectory dashboard · v0.0.4
 
-Start the [local stack](SETUP.md) and open [Trajectory](http://127.0.0.1:5173). The interface starts in Demo except when returning from [Google sign-in or consent](../integrations/GOOGLE_LOGIN.md). Personal requires a verified owner session. Use the dataset menu to switch to Personal. Data entry stays in the [local API](../api/API_CONTRACTS.md) for now.
+Start the [local stack](SETUP.md) and open [Trajectory](http://127.0.0.1:5173). The interface starts in Demo except when returning from [Google sign-in or consent](../integrations/GOOGLE_LOGIN.md). Personal requires a verified owner session. Use the dataset menu to switch to Personal. Use **Overview > Log meal** for meals and the [local API](../api/API_CONTRACTS.md) for other manual entries.
+
+## Log a meal
+
+1. Sign in to Personal and select **Log meal**. Check the meal type and time in your profile time zone.
+2. Select a JPEG or PNG up to 10 MB, or take a photo on a supported device. The preview stays in your browser. **Analyze photo** uploads it to the API, which strips metadata and shares the visible image with the displayed [vision provider](../integrations/MEAL_PREVIEW.md). You can also skip the photo and search directly.
+3. Choose between uncertain suggestions or type a correction. **Search USDA** shares the food name. Pick a match and enter grams. **Preview portion** sends the selected ID to USDA through the API. Changing grams after preview recalculates locally.
+4. Add missing foods or remove unwanted suggestions. A dash indicates an unknown nutrient. **Confirm & save meal** stores the reviewed foods and any original estimation through the [meal API](../api/MEALS.md). The photo is never stored by Trajectory.
+5. Expand **Recent meals** to see the five latest meals by consumption time. The charts still use whole-day nutrition entries. Meal aggregation is pending.
 
 ## Explore
 
@@ -17,7 +25,7 @@ The React client uses TanStack Query and the existing [analytics API](../analyti
 
 Dataset and date range are part of the query keys. Switching databases unmounts the previous dashboard and cancels pending fetches. When hide_weight is true the client skips body-trends and hides weight in all views. This is a display preference. Daily and weekly payloads still contain weight fields. The application is for a trusted single-user machine.
 
-Compose builds the UI with Node and serves static files through nginx on loopback. The web proxy permits the Google account endpoints and read access to profile and the four analytics routes. The API remains separately available on port 8000. In Personal, select **Sync Fitbit** after granting Google Health access. The dashboard refreshes its queries and reports changes. The import is on demand. Record editing, CSV upload and forecasts still have no UI. The standalone [design preview](../../design-system/trajectory/preview.html) still uses a separate fictional fixture.
+Compose builds the UI with Node and serves static files through nginx on loopback. The web proxy permits Google account requests, meal previews, meal creation and listing, and read access to profile and the four analytics routes. The API remains separately available on port 8000. In Personal, select **Sync Fitbit** after granting Google Health access. The dashboard refreshes its queries and reports changes. The import is on demand. Record editing, CSV upload and forecasts still have no UI. The standalone [design preview](../../design-system/trajectory/preview.html) still uses a separate fictional fixture.
 
 ## Development
 
