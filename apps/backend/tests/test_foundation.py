@@ -24,7 +24,8 @@ from app.seed import seed_demo
 
 
 def test_migration(db):
-    assert db.scalar(text("SELECT version_num FROM alembic_version")) == "0002"
+    assert db.scalar(text("SELECT version_num FROM alembic_version")) == "0003"
+    assert db.scalar(text("SELECT to_regclass('app.google_sync_state')"))
     assert db.scalar(text("SELECT to_regclass('app.nutrition_daily')"))
     assert set(schemas) <= set(
         db.scalars(text("SELECT schema_name FROM information_schema.schemata"))

@@ -2,7 +2,7 @@
 
 **v0.1.0 proposal** · [System design](SYSTEM_DESIGN.md) · [Data dictionary](../database/DATA_DICTIONARY.md)
 
-For future adapters, see [input sources](../integrations/INPUT_SOURCES.md) and the [Google Health mapping](../integrations/GOOGLE_HEALTH.md). A Google activity import must combine separate metric responses before publishing one daily revision. Preserve each field's source and distinguish missing values from failed reads.
+[Google Health](../integrations/GOOGLE_HEALTH.md) imports on demand into Personal. The reader fetches activity rollups and sleep sessions for completed days. A single transaction publishes daily activity revisions, sleep session revisions and per-stream checkpoints. The dashboard refreshes Personal queries after success. See [input sources](../integrations/INPUT_SOURCES.md) for other adapters.
 
 ## Daily nutrition
 

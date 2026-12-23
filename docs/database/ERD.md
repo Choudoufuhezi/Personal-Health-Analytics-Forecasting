@@ -2,7 +2,7 @@
 
 **v0.1.0 proposal** · [Field definitions](DATA_DICTIONARY.md) · [System design](../architecture/SYSTEM_DESIGN.md)
 
-[Migration 0002](../../apps/backend/migrations/versions/0002_nutrition.py) adds daily nutrition for a total of 14 tables across five project schemas. The original 13 tables are implemented in [migration 0001](../../apps/backend/migrations/versions/0001_foundation.py) using the [SQLAlchemy definitions](../../apps/backend/app/schema_v1.py). The [measurement API](../api/BODY_MEASUREMENTS.md) uses the first revision's UUID as the permanent event ID. Forecast computation is planned.
+[Migration 0003](../../apps/backend/migrations/versions/0003_google_sync.py) adds Google sync checkpoints, bringing the project to 15 tables. [Migration 0002](../../apps/backend/migrations/versions/0002_nutrition.py) adds daily nutrition for a total of 14 tables across five project schemas. The original 13 tables are implemented in [migration 0001](../../apps/backend/migrations/versions/0001_foundation.py) using the [SQLAlchemy definitions](../../apps/backend/app/schema_v1.py). The [measurement API](../api/BODY_MEASUREMENTS.md) uses the first revision's UUID as the permanent event ID. Forecast computation is planned.
 
 The first question this model must answer is simple. If I correct yesterday's weight today, can I still see what the model knew yesterday? Each correction creates a new source revision. Predictions and later scores keep their own history.
 
@@ -15,6 +15,15 @@ erDiagram
     users ||--o| user_profiles : configures
     users ||--o{ data_sources : owns
     data_sources ||--o{ ingestion_runs : receives
+    ingestion_runs ||--o{ google_sync_state : checkpoints
+    google_sync_state {
+        uuid user_id PK,FK
+        uuid source_id PK,FK
+        text stream PK
+        uuid run_id FK
+        date start_date
+        date end_exclusive
+    }
     ingestion_runs ||--o{ source_records : accepts
     ingestion_runs ||--o{ quality_events : reports
     source_records ||--o| body_measurements : describes

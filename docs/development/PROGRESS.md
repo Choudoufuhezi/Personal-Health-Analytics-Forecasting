@@ -1,8 +1,12 @@
 # Development progress
 
+## Google Health import
+
+[Sync Fitbit](../integrations/GOOGLE_HEALTH.md) imports daily activity and sleep sessions into Personal on demand. The live seven-day pilot, replay and 90-day backfill ran locally. App totals can differ from Google aggregates. Automated checks use fictional data. Scheduled sync, provider deletion handling and vitals remain future work.
+
 ## Google identity and Health consent
 
-[Google sign-in](../integrations/GOOGLE_LOGIN.md) now gates Personal reads and writes. Demo stays open. Optional Google Health consent stores encrypted grants separately from observations. Compose build, 52 backend tests, both dbt targets, the local setup helper with fictional credentials and browser checks passed. Identity and grant tests used simulated responses. Live account authorization, provider reads and Fitbit imports are pending.
+[Google sign-in](../integrations/GOOGLE_LOGIN.md) now gates Personal reads and writes. Demo stays open. Optional Google Health consent stores encrypted grants separately from observations. Compose build, 52 backend tests, both dbt targets, the local setup helper with fictional credentials and browser checks passed. Identity and grant tests used simulated responses.
 
 ## v0.0.4 - Read-only dashboard
 

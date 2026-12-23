@@ -17,7 +17,7 @@ The React client uses TanStack Query and the existing [analytics API](../analyti
 
 Dataset and date range are part of the query keys. Switching databases unmounts the previous dashboard and cancels pending fetches. When hide_weight is true the client skips body-trends and hides weight in all views. This is a display preference. Daily and weekly payloads still contain weight fields. The application is for a trusted single-user machine.
 
-Compose builds the UI with Node and serves static files through nginx on loopback. The web proxy permits the Google account endpoints and read access to profile and the four analytics routes. The API remains separately available on port 8000. The dashboard does not support edits, uploads, forecasts or live wearable integrations. The standalone [design preview](../../design-system/trajectory/preview.html) still uses a separate fictional fixture.
+Compose builds the UI with Node and serves static files through nginx on loopback. The web proxy permits the Google account endpoints and read access to profile and the four analytics routes. The API remains separately available on port 8000. In Personal, select **Sync Fitbit** after granting Google Health access. The dashboard refreshes its queries and reports changes. The import is on demand. Record editing, CSV upload and forecasts still have no UI. The standalone [design preview](../../design-system/trajectory/preview.html) still uses a separate fictional fixture.
 
 ## Development
 

@@ -1,8 +1,15 @@
 # Fitbit Air via Google Health
 
-**Reviewed 2026-12-21 · Documentation review only.** No Google account was connected and no personal records were queried. These are provider endpoints. The [OAuth flow](GOOGLE_LOGIN.md) is implemented and tested with simulated Google responses. The data connector remains planned.
+After [Google sign-in and consent](GOOGLE_LOGIN.md), choose **Personal > Sync Fitbit** to import completed days. Consent alone imports nothing. There is no scheduler.
 
-**Decision proposed for Trajectory** — Start with read-only daily steps and sleep sessions. Test seven complete days before importing 90. Add distance and total energy after checking units and source coverage. Defer heart-rate samples until the database can preserve them.
+Local operators can use the saved grant from the API container.
+
+```sh
+docker compose exec -T api python -m app.fitbit_sync
+docker compose exec -T api python -m app.fitbit_sync --backfill
+```
+
+The first command reads the last seven completed days and catches up from the previous successful end for each granted stream. The second rereads the last 90 completed days. Each checkpoint describes the latest successful request range. Use Coverage for actual data availability.
 
 ## Can we retrieve the previous 90 days?
 
@@ -18,7 +25,7 @@ Use the stable Google Health API v4 and Google OAuth 2.0. The [API overview](htt
 
 | Key | Suffix | When to ask |
 | --- | --- | --- |
-| A | `.activity_and_fitness.readonly` | Steps pilot |
+| A | `.activity_and_fitness.readonly` | Daily activity |
 | S | `.sleep.readonly` | When sleep is enabled |
 | H | `.health_metrics_and_measurements.readonly` | Later, for vitals |
 
@@ -37,14 +44,14 @@ Base path: `https://health.googleapis.com/v4/users/me/dataTypes/{type}/dataPoint
 | dailyRollUp | POST base + `:dailyRollUp` | Read local calendar totals or summaries. |
 | rollUp | POST base + `:rollUp` | Read fixed-duration windows for supported types. |
 
-The [device compatibility table](https://developers.google.com/health/data-types) lists Fitbit Air for these types. Storage resolution is not a sampling guarantee. Units follow the [v4 message definitions](https://developers.google.com/health/reference/rpc/google.devicesandservices.health.v4). Destinations refer to the [proposed dictionary](../database/DATA_DICTIONARY.md).
+The [device compatibility table](https://developers.google.com/health/data-types) lists Fitbit Air for these types. Storage resolution is not a sampling guarantee. Units follow the [v4 message definitions](https://developers.google.com/health/reference/rpc/google.devicesandservices.health.v4). Destinations refer to the [data dictionary](../database/DATA_DICTIONARY.md).
 
-| Type | Scope | Read and grain | Proposed destination |
+| Type | Scope | Read and grain | Destination or future use |
 | --- | --- | --- | --- |
 | `steps` | A | dailyRollUp, 1-minute source | Parse `steps.countSum` as integer into `activity_daily.steps`. |
 | `distance` | A | dailyRollUp, 1-minute source | Divide millimetre sum by 1,000 for `distance_m`. |
 | `total-calories` | A | dailyRollUp, 1-minute source | Total kcal into `energy_kcal`. Do not add active energy again. |
-| `active-minutes` | A | dailyRollUp by activity level | Leave `active_seconds` null until included levels are defined. Keep zone minutes distinct. |
+| `active-minutes` | A | dailyRollUp by activity level | Sum moderate and vigorous minutes and multiply by 60 for `active_seconds` when reported. Keep zone minutes distinct. |
 | `sleep` | S | reconcile, one session including naps | Map start and end to `sleep_sessions`. Convert `summary.minutesAsleep` to seconds when present. |
 | `exercise` | A | reconcile, one workout | Future workout table. Avoid adding workout totals to daily activity. |
 | `daily-resting-heart-rate`, `daily-heart-rate-variability` | H | reconcile, daily | Future daily vitals with explicit metric and unit. |
@@ -65,11 +72,11 @@ Example request for seven completed local days, December 1 through 7. Dates are 
     "end": {"date": {"year": 2026, "month": 12, "day": 8}, "time": {"hours": 0}}
   },
   "windowSizeDays": 1,
-  "dataSourceFamily": "users/me/dataSourceFamilies/google-wearables"
+  "dataSourceFamily": "users/me/dataSourceFamilies/all-sources"
 }
 ```
 
-This family excludes phone and manual estimates but can include more than one wearable. Label it Google wearables unless device attribution is proven. The default all-sources view can differ. Never add those two views together. See [source filtering and aggregation](https://developers.google.com/health/aggregate-data).
+Trajectory uses Google's combined view. It may include phone, manual and multiple device records. Never add the wearable-only view to it. Daily totals and sleep summaries can differ from the Fitbit app. Keep the values returned by Google. See [source filtering and aggregation](https://developers.google.com/health/aggregate-data).
 
 For sleep, send GET to the sleep reconcile path with the same family and a URL-encoded filter. Use the wake date, including sessions begun before the window.
 
@@ -80,17 +87,12 @@ sleep.interval.civil_end_time >= "2026-12-01" AND sleep.interval.civil_end_time 
 ## Backfill and ongoing sync design
 
 - Use half-open local dates. End at today's midnight. [Aggregation limits](https://developers.google.com/health/aggregate-data) allow 90 days for steps and distance, 14 for total calories, active minutes and heart-rate aggregates. A fresh 90-day request therefore needs one steps window and seven total-calorie windows (six of 14 days and one of six), before retries. These limits do not describe sleep session pagination.
-- Follow every `nextPageToken` with the same range, filter and family. Commit a checkpoint per connection, type and family only after all pages in a window succeed. Retry 429 and transient 503/504 reads with bounded exponential backoff and jitter. Refresh once on 401, then require reconnection if needed. Surface missing grants separately from missing observations.
-- For the pilot, poll on demand and re-read the last seven days to catch late changes. Offer explicit older reconciliation. Use local dates for daily keys and stable provider IDs for sessions when available. Compare normalized values, ignore repeats and append revisions for changes. Never infer deletion from a partial page, a denied permission or a transient empty result.
+- Follow every `nextPageToken` with the same range, filter and family. Commit both granted streams and their checkpoints together after every window succeeds. Retry 429 and transient 503/504 reads with bounded exponential backoff and jitter. Refresh once on 401, then require reconnection if needed. Surface missing grants separately from missing observations.
+- Poll on demand and re-read the last seven days to catch late changes. Offer explicit older reconciliation. Use local dates for daily keys and stable provider IDs for sessions when available. Compare normalized values, ignore repeats and append revisions for changes. Never infer deletion from a partial page, a denied permission or a transient empty result.
 - Store actual ingestion time separately from event time. Yesterday's measurement imported today cannot enter yesterday's live forecast. Report coverage by metric, including absent days, true zeros and unresolved timestamps.
 
-## Changes required before live writes
+## Publication and limitations
 
-The current [ERD](../database/ERD.md) covers manual, CSV and synthetic inputs. The following changes are proposals for a later migration.
+The API collects all pages before opening the write transaction. It checks the account, permissions, profile timezone and previous run again. Activity fields merge by local date. Missing fields preserve earlier values. Sleep uses provider session IDs and keeps stages in the raw payload. A missing session does not remove a previous record. Provider deletions and changes outside the requested period need separate review.
 
-1. Add a Google source kind, an owner-scoped connection with granted scopes and encrypted credential reference, and per-stream checkpoints. Keep secrets outside analytics. Bind a connection to its account so reconnecting a different account cannot merge histories.
-2. Stage separate metric responses by owner, stream and date. The current daily row contains several metrics. Publish one consolidated revision per date, preserving field provenance. A failed distance request must not erase a successful steps import or silently replace a prior distance with zero.
-3. Preserve provider civil dates, offsets and timezone provenance. An offset alone cannot establish an IANA zone. Flag uncertain mappings before calculating daily summaries.
-4. Keep [current revision and scoring rules](../architecture/DATA_FLOW.md). Authorize the user-facing dashboard separately from any future participant research. Review [Google's health research policy](https://developers.google.com/health/policies/health-api-user-data-and-research-policy) before recruiting participants or repurposing records.
-
-**Pilot acceptance** — Compare seven dates against the app under matching source settings, inspect one overnight session, replay the window twice, simulate a failed second page and test a denied sleep scope. Expect no duplicate rows, no premature checkpoint and a usable activity chart. Expand to 90 days only after reconciling discrepancies. Keep real responses and tokens out of repository fixtures.
+The [schema](../database/ERD.md) stores a digest of the account identifier with each stream checkpoint. Grants remain outside analytics. Keep tokens and real responses out of fixtures. Review [Google's health research policy](https://developers.google.com/health/policies/health-api-user-data-and-research-policy) before recruiting participants or repurposing records.

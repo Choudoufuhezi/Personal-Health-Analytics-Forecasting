@@ -6,6 +6,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.analytics import router as analytics_router
 from app.db import Dataset, check_identity, engine
+from app.fitbit_sync import router as fitbit_router
 from app.google_auth import router as google_router
 from app.google_auth import session_owner
 from app.measurements.routes import router as measurements_router
@@ -55,6 +56,7 @@ def status():
 
 
 app.include_router(google_router)
+app.include_router(fitbit_router)
 app.include_router(profile_router)
 app.include_router(measurements_router)
 app.include_router(nutrition_router)

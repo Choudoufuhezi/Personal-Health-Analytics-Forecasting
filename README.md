@@ -40,7 +40,7 @@ I hope that what begins as an attempt to understand and address my own struggles
 
 I am designing Trajectory as a local-first web app for exploring personal health trends, saving forecasts, and comparing them with later measurements.
 
-**Project status** - v0.0.4 adds a [read-only React dashboard](docs/development/DASHBOARD.md) for weight, nutrition, energy balance, physical activity, sleep and data coverage. The dashboard reads FastAPI and dbt views over separate demo and personal PostgreSQL databases. Manual measurements, body CSV imports and [daily nutrition](docs/api/NUTRITION.md) are available through the API. [Google sign-in](docs/integrations/GOOGLE_LOGIN.md) protects Personal records. Optional Google Health consent is implemented. Device imports and forecasting remain planned.
+**Project status** - v0.0.4 adds a [read-only React dashboard](docs/development/DASHBOARD.md) for weight, nutrition, energy balance, physical activity, sleep and data coverage. The dashboard reads FastAPI and dbt views over separate demo and personal PostgreSQL databases. Manual measurements, body CSV imports and [daily nutrition](docs/api/NUTRITION.md) are available through the API. [Google sign-in](docs/integrations/GOOGLE_LOGIN.md) protects Personal records. After Google Health consent, use **Sync Fitbit** in Personal to import daily activity and sleep. Forecasting remains planned.
 
 ### Run the backend
 
@@ -92,7 +92,7 @@ Activity and sleep duration are the next forecasting targets. Body composition f
 
 ## Planned data sources and privacy
 
-- **Wearables** — The [Fitbit Air integration study](docs/integrations/GOOGLE_HEALTH.md) covers Google Health API v4, read-only OAuth scopes and a proposed 90-day import. Account coverage has yet to be tested.
+- **Wearables** — The [Fitbit Air integration study](docs/integrations/GOOGLE_HEALTH.md) covers Google Health API v4, read-only OAuth scopes and a 90-day backfill.
 - **Body measurements** — Support manual entry and investigate Huawei CH18 scale exports and Apple Health imports.
 - **Nutrition** — Let users review food and portion estimates from meal photos before calculating nutrients from a nutrition database.
 

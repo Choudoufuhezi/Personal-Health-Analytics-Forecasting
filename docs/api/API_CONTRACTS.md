@@ -15,9 +15,12 @@ All requests selecting dataset=personal require the local owner session, includi
 | POST /connect | Request optional read-only Google Health grants for that owner |
 | GET /callback | Consume a single-use authorization response and redirect to the dashboard |
 | POST /logout | End the local session |
+| POST /sync | Import completed activity days and sleep sessions for granted streams into Personal. Requires sign-in and the configured dashboard Origin. No body or dataset parameter is needed. |
 | POST /disconnect | Revoke the saved Google grant while retaining local history |
 
-Submit POST actions as browser forms from the configured dashboard origin. OAuth tokens never appear in JSON responses.
+The sync response includes through (inclusive date) and streams keyed by activity or sleep. Each stream has start, added, changed and unchanged counts. A 401 or 403 requires checking login or grants. A 409 indicates a conflicting sync or account. A failed upstream read returns 502 or 503 without publishing partial results.
+
+Submit login and consent actions as browser forms from the configured dashboard origin. OAuth tokens never appear in JSON responses.
 
 ## Application routes
 

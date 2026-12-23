@@ -4,7 +4,7 @@
 
 | Priority | Input | Recommended first test | Evidence still needed |
 | --- | --- | --- | --- |
-| 1 | Fitbit Air | [Read seven days of steps and sleep](GOOGLE_HEALTH.md), then backfill 90 days | Actual account coverage, source attribution and repeatability |
+| 1 | Fitbit Air | [Read seven days of steps and sleep](GOOGLE_HEALTH.md), then backfill 90 days | Device attribution within combined Google totals |
 | 2 | Huawei CH18 | Log a measurement manually, then compare with an Apple Health export | Whether this scale and app version share each field in the user's region |
 | 3 | Apple Health | Parse a local XML export on Windows | Provenance, units and duplicate handling for a second export |
 | 4 | Food photos and nutrition | Test a fictional meal and a known packaged product | Portion accuracy, provider cost, regional coverage and consent |
@@ -35,7 +35,7 @@
 
 ## Proposed internal interface boundaries
 
-The [v0.0.2 local API](../api/BODY_MEASUREMENTS.md) now supports body entry, CSV import and CSV report retrieval. Google sync, Apple Health import and meal analysis remain proposals.
+The [v0.0.2 local API](../api/BODY_MEASUREMENTS.md) now supports body entry, CSV import and CSV report retrieval. [Google Health sync](GOOGLE_HEALTH.md) is available on demand. Apple Health import and meal analysis remain proposals.
 
 | Local route | Responsibility |
 | --- | --- |

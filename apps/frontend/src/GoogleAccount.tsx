@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 interface Account {
   configured: boolean
@@ -10,7 +10,7 @@ interface Account {
 
 const notices: Record<string, string> = {
   signed_in: 'Signed in with Google.',
-  connected: 'Google Health authorization saved. No records have been imported.',
+  connected: 'Google Health authorization saved.',
   disconnected: 'Google Health access revoked. Existing local records are unchanged.',
   denied: 'Permission was not granted. You can try again when ready.',
   expired: 'The sign-in request expired. Please start again.',
@@ -29,7 +29,41 @@ function Action({ name, children }: { name: string; children: ReactNode }) {
   )
 }
 
+interface StreamResult {
+  start: string
+  added: number
+  changed: number
+  unchanged: number
+}
+
+interface SyncReport {
+  through: string
+  streams: Record<string, StreamResult>
+}
+
+async function syncFitbit(): Promise<SyncReport> {
+  const response = await fetch('/api/v1/google/sync', { method: 'POST' })
+  if (!response.ok) {
+    const details: Record<number, string> = {
+      401: 'Sign in again or reconnect Fitbit.',
+      403: 'Check your Google Health permissions.',
+      409: 'The account or sync changed. Refresh and try again.',
+    }
+    throw new Error(details[response.status] ?? 'Could not complete sync. Please retry.')
+  }
+  return response.json()
+}
+
 export function GoogleAccount({ children }: { children: ReactNode }) {
+  const client = useQueryClient()
+  const sync = useMutation({
+    mutationFn: syncFitbit,
+    onSuccess: () =>
+      client.invalidateQueries({
+        predicate: (query) => query.queryKey[1] === 'personal',
+      }),
+    onError: () => client.invalidateQueries({ queryKey: ['google-status'] }),
+  })
   const account = useQuery<Account>({
     queryKey: ['google-status'],
     queryFn: async ({ signal }) => {
@@ -105,9 +139,21 @@ export function GoogleAccount({ children }: { children: ReactNode }) {
                 ? 'Read access granted for ' + permissions.join(' and ')
                 : 'Optional read access for activity and sleep'}
             </p>
-            <p>Authorization only. Automatic import is not enabled.</p>
+            {permissions.length > 0 && (
+              <p>Sync completed days through yesterday, including the last 7 days.</p>
+            )}
           </div>
           <div className="flex flex-wrap gap-2">
+            {permissions.length > 0 && (
+              <button
+                className="primary"
+                disabled={sync.isPending}
+                aria-busy={sync.isPending}
+                onClick={() => sync.mutate()}
+              >
+                {sync.isPending ? 'Syncing...' : 'Sync Fitbit'}
+              </button>
+            )}
             {permissions.length < 2 && (
               <Action name="connect">
                 {permissions.length ? 'Review permissions' : 'Connect Fitbit'}
@@ -117,7 +163,19 @@ export function GoogleAccount({ children }: { children: ReactNode }) {
             <Action name="logout">Sign out</Action>
           </div>
         </div>
-        {notice && <p role="status">{notice}</p>}
+        <div role="status">
+          {sync.isIdle && notice && <p>{notice}</p>}
+          {sync.isPending && <p>Reading Google Health records. This may take a minute.</p>}
+          {sync.isError && <p>{sync.error.message}</p>}
+          {sync.data &&
+            Object.entries(sync.data.streams).map(([stream, counts]) => (
+              <p key={stream}>
+                {stream === 'activity' ? 'Activity days' : 'Sleep sessions'} ({counts.start} to{' '}
+                {sync.data.through}): {counts.added} new, {counts.changed} updated, {counts.unchanged}{' '}
+                unchanged
+              </p>
+            ))}
+        </div>
       </section>
       {children}
     </>

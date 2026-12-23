@@ -1,6 +1,6 @@
 # Google sign-in and Fitbit authorization
 
-Trajectory has one local owner. Google OpenID Connect verifies the owner before the API serves Personal records. A second, optional consent step authorizes read-only activity and sleep through Google Health. Both steps use one Google Web client. There are no app passwords, registration, data imports or background jobs in this release.
+Trajectory has one local owner. Google OpenID Connect verifies the owner before the API serves Personal records. A second, optional consent step authorizes read-only activity and sleep through Google Health. Both steps use one Google Web client. After consent, use [Sync Fitbit](GOOGLE_HEALTH.md) to import on demand. There are no app passwords, registration or background jobs.
 
 ## Configure once
 
