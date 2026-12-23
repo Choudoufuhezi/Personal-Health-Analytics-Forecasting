@@ -43,7 +43,7 @@ The local day is 2025-01-01. The meal provides 180 kcal and 12 g of protein. Fat
 - Submit 1 to 100 items. Each needs a food name, 0.01 to 10000 grams (two decimal places maximum) and one or more nonnegative per-100-g amounts. Missing amounts remain unknown for the whole meal. Round totals to two decimals after summation. For USDA matches include both fdc_id and retrieved_at with an offset. The service does not independently verify submitted values against USDA.
 - Optional estimation includes provider, model, optional model_version, estimated_at with offset and analysis containing items and uncertainties. Each suggestion has food, low_g, high_g and alternatives. Use a unique zero-based suggestion_index on a confirmed item to reference the original suggestion. Manual additions omit it. A PUT preserves the original analysis even when omitted and rejects attempts to overwrite it. Resend desired item links with the full list.
 - A repeated POST with the same key and original data returns the latest snapshot, or 404 after deletion. A different payload with the same key or a stale revision returns 409. Invalid input returns 422.
-- The [daily nutrition API](NUTRITION.md) and current dashboard still use separate whole-day totals. Meal aggregation remains pending. Do not submit a meal as a replacement daily total.
+- The [daily analytics view](../analytics/ANALYTICS.md) aggregates current confirmed portions by local date. [Whole-day totals](NUTRITION.md) override individual fields. Do not submit a meal as a replacement daily total.
 
 ## Photo analysis
 

@@ -1,7 +1,7 @@
 with observation_dates as (
     select user_id, date from {{ ref('stg_body_measurements') }}
     union all
-    select user_id, date from {{ ref('stg_nutrition_daily') }}
+    select user_id, date from {{ ref('int_daily_nutrition') }}
     union all
     select user_id, date from {{ ref('stg_activity_daily') }}
     union all

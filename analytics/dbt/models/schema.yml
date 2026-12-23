@@ -18,7 +18,7 @@ models:
         data_tests:
           - accepted_values:
               arguments:
-                values: [body, activity, sleep, nutrition]
+                values: [body, activity, sleep, nutrition, meal]
 
   - name: stg_body_measurements
     description: Current measurements dated in the capture zone.
@@ -32,6 +32,14 @@ models:
       - name: nutrition_record_id
         data_tests: [unique, not_null]
 
+  - name: stg_meal_items
+    description: Confirmed portions on current accepted meal revisions.
+    columns:
+      - name: record_id
+        data_tests: [not_null]
+      - name: position
+        data_tests: [not_null]
+
   - name: stg_sleep_sessions
     description: Current sleep sessions with the local wake date.
 
@@ -44,6 +52,15 @@ models:
 
   - name: int_daily_activity
     description: One whole activity record chosen by source priority.
+
+  - name: int_daily_meals
+    description: Totals of logged portions with contributing meal revision IDs by owner and local date.
+
+  - name: int_daily_nutrition
+    description: Whole-day totals take precedence per nutrient. Reported expenditure stays independent.
+    columns:
+      - name: nutrition_source
+        data_tests: [not_null]
 
   - name: int_date_spine
     description: Calendar from the first to the last eligible event for each user.

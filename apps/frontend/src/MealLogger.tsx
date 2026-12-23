@@ -428,14 +428,16 @@ export function MealLogger() {
           ))}
         </details>
       )}
-      <p>Saved meals are listed here. Daily charts still use whole-day entries.</p>
+      <p>Charts sum logged meals. Whole-day totals override individual nutrients. A logged day may be incomplete.</p>
       {open && (
         <MealDialog
           close={() => setOpen(false)}
           saved={(r) => {
             setReceipt(r)
             setOpen(false)
-            void cache.invalidateQueries({ queryKey: ['meals', 'personal'] })
+            void cache.invalidateQueries({
+              predicate: (query) => query.queryKey[1] === 'personal',
+            })
           }}
         />
       )}

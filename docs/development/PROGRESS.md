@@ -1,5 +1,11 @@
 # Development progress
 
+## Daily meal aggregation
+
+[Daily analytics](../analytics/ANALYTICS.md) now sums current confirmed portions by local day. Explicit daily values take priority per nutrient. The daily API exposes contributing meal revision IDs. Saving in Personal refreshes the dashboard, including the first meal on an empty timeline. A logged day may still be incomplete.
+
+Both dbt targets passed 38 checks using full Jinja parsing after intermittent dependency discovery failures with the static parser. Ruff, mypy, 115 backend tests and nine frontend tests passed. Formatting excluded the existing missing newline in app/measurements/models.py. Demo rollback tests exercised edits, deletion, coverage, weekly averages and mixed intake sources. Edge used simulated requests to verify automatic chart refresh. Real photo inference and personal writes remain untested in this flow.
+
 ## Frontend upload and review
 
 [Personal meal logging](DASHBOARD.md#log-a-meal) supports local photo preview, opt-in analysis, corrections and USDA lookups, portion changes, confirmed saves and recent meals. The dashboard build and nine frontend tests passed. Headless Edge exercised fictional responses for a corrected suggestion, rate limiting, retry with the same submission key and narrow layouts. Unauthenticated listing returned 401. Live provider calls and personal writes were skipped. Daily aggregation remains pending.

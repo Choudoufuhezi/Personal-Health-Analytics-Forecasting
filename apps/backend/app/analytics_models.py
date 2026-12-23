@@ -32,6 +32,7 @@ class DailyHealth(BaseModel):
     expenditure_origin: str | None
     nutrition_record_id: UUID | None
     nutrition_source: str | None
+    meal_record_ids: list[UUID] | None
     energy_intake_kcal: float | None
     protein_g: float | None
     carbohydrate_g: float | None

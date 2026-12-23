@@ -3,6 +3,10 @@ version: '0.0.3'
 config-version: 2
 profile: trajectory
 
+# Use full Jinja parsing for deterministic ref/source discovery on both targets.
+flags:
+  static_parser: false
+
 # Only marts are exposed in the analytics schema. Both preparation layers share staging.
 models:
   trajectory:

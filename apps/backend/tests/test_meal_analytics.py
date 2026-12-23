@@ -1,0 +1,107 @@
+"""Exercise the live dbt views through the demo API in rollback-only transactions."""
+
+import pytest
+
+pytestmark = pytest.mark.anyio
+MEALS = "/api/v1/meals"
+MONDAY = "2026-02-02"
+TUESDAY = "2026-02-03"
+REPORT = f"/api/v1/nutrition/{MONDAY}"
+ZONE = "America/Vancouver"
+
+
+async def analytics(client, view="daily", end=MONDAY):
+    result = await client.get(f"/api/v1/analytics/{view}", params={"start": MONDAY, "end": end})
+    assert result.status_code == 200, result.text
+    return result.json()
+
+
+async def log(client, *items):
+    response = await client.post(
+        MEALS + "?dataset=demo",
+        json={
+            "consumed_at": "2026-02-03T02:30:00Z",  # Monday evening in Vancouver
+            "zone": ZONE,
+            "meal_type": "dinner",
+            "items": items,
+        },
+    )
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def portion(**nutrients):
+    return {"food_name": "Sample", "confirmed_weight_g": 50, **nutrients}
+
+
+async def test_meal_only_days_and_revisions(client):
+    food = portion(energy_kcal_100g=200, fat_g_100g=0, protein_g_100g=4)
+    first = await log(client, food, food)
+    second = await log(client, portion(energy_kcal_100g=121.5, fat_g_100g=0))
+    (day,) = await analytics(client)
+    assert day["date"] == MONDAY and day["nutrition_source"] == "meals"
+    assert day["nutrition_record_id"] is None
+    assert set(day["meal_record_ids"]) == {first["record_id"], second["record_id"]}
+    assert day["energy_intake_kcal"] == 260.75
+    assert day["fat_g"] == 0 and day["protein_g"] is None
+    assert day["energy_balance_kcal"] is None
+
+    url = MEALS + "/" + second["id"]
+    params = {"dataset": "demo", "expected_revision": 1}
+    moved = await client.put(
+        url,
+        params=params,
+        json={
+            "consumed_at": TUESDAY + "T12:00",
+            "zone": ZONE,
+            "meal_type": "lunch",
+            "items": [portion(energy_kcal_100g=0)],
+        },
+    )
+    assert moved.status_code == 200, moved.text
+    monday, tuesday = await analytics(client, end=TUESDAY)
+    assert monday["energy_intake_kcal"] == 200 and monday["protein_g"] == 4
+    assert tuesday["meal_record_ids"] == [moved.json()["record_id"]]
+    assert tuesday["energy_intake_kcal"] == 0 and not tuesday["missing_intake"]
+    (week,) = await analytics(client, "weekly", TUESDAY)
+    assert week["avg_energy_intake_kcal"] == 100 and week["intake_days"] == 2
+    rows = await analytics(client, "quality", TUESDAY)
+    coverage = {row["metric"]: row["observed_days"] for row in rows}
+    assert coverage["intake"] == 2 and coverage["protein"] == 1
+
+    params["expected_revision"] = 2
+    assert (await client.delete(url, params=params)).status_code == 204
+    assert await analytics(client, end=TUESDAY) == [monday]
+
+
+async def test_whole_day_precedence_and_expenditure_fallback(client):
+    meal = await log(client, portion(energy_kcal_100g=240, protein_g_100g=12))
+    params = {"dataset": "demo", "expected_revision": 0}
+    report = {"zone": ZONE, "reported_expenditure_kcal": 2000}
+    result = await client.put(REPORT, params=params, json=report)
+    assert result.status_code == 200, result.text
+    (day,) = await analytics(client)
+    assert day["nutrition_record_id"] == result.json()["record_id"]
+    assert day["meal_record_ids"] == [meal["record_id"]]
+    assert day["energy_balance_kcal"] == -1880 and day["protein_g"] == 6
+
+    params["expected_revision"] = 1
+    result = await client.put(REPORT, params=params, json={**report, "energy_intake_kcal": 0})
+    assert result.status_code == 200, result.text
+    (day,) = await analytics(client)
+    assert day["energy_intake_kcal"] == 0 and day["protein_g"] == 6
+    assert day["energy_balance_kcal"] == -2000 and day["nutrition_source"] == "mixed"
+    assert day["meal_record_ids"] == [meal["record_id"]]
+
+    params["expected_revision"] = 2
+    complete = {**report, "energy_intake_kcal": 5, "protein_g": 0}
+    result = await client.put(REPORT, params=params, json=complete)
+    assert result.status_code == 200, result.text
+    (day,) = await analytics(client)
+    assert day["energy_intake_kcal"] == 5 and day["protein_g"] == 0
+    assert day["meal_record_ids"] is None
+
+    params["expected_revision"] = 3
+    assert (await client.delete(REPORT, params=params)).status_code == 204
+    (day,) = await analytics(client)
+    assert day["energy_intake_kcal"] == 120 and day["energy_balance_kcal"] is None

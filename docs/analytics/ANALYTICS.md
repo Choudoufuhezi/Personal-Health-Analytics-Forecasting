@@ -36,8 +36,14 @@ flowchart TD
     C --> A[stg_activity_daily]
     C --> N[stg_nutrition_daily]
     N0[app.nutrition_daily] --> N
-    N --> D
-    N --> H
+    C --> M[stg_meal_items]
+    M0[app.meals] --> M
+    M1[app.meal_items] --> M
+    M --> IM[int_daily_meals]
+    IM --> IN[int_daily_nutrition]
+    N --> IN
+    IN --> D
+    IN --> H
     C --> L[stg_sleep_sessions]
     B0[app.body_measurements] --> B
     A0[app.activity_daily] --> A
@@ -72,7 +78,11 @@ The four staging and four intermediate views live in the staging schema. The fou
 
 ## Nutrition and energy balance
 
-[Daily nutrition](../api/NUTRITION.md) already has one current row per user and date, so staging joins the daily mart directly. Nutrition-only days extend the calendar. nutrition_source and nutrition_record_id identify the contributing revision. missing_intake tests energy intake alone, independently of the three macro fields.
+[Confirmed meals](../api/MEALS.md) and [daily reports](../api/NUTRITION.md) both extend the calendar. Views use the latest accepted upserts and each meal's stored local date. Edits can move a meal between days. Deletions remove its contribution. No scheduled rebuild is needed after a save.
+
+For energy and each macro, sum the database-generated portion amounts before rounding to two decimals. If any portion lacks that field, the meal-based daily value is unknown. Explicit daily values override corresponding sums, including zero. Coverage cannot tell whether all meals were logged. missing_intake tests energy intake alone.
+
+The daily response includes nutrition_record_id for the current daily report (including expenditure-only reports) and meal_record_ids for the meal revisions used. nutrition_source is meals for meal-based intake, mixed when meals fill gaps in explicit intake, or the daily source key when the report supplies all known values. A meal-only day retains its revision IDs even if all daily sums are unknown.
 
 - **Daily** - energy_balance_kcal equals energy_intake_kcal minus energy_expenditure_kcal. An absent operand yields null. The selected activity total wins over a manually reported total. expenditure_origin is activity, nutrition or null.
 - **Weekly** - avg_energy_kcal and energy_days still describe expenditure. avg_energy_intake_kcal, avg_protein_g, avg_carbohydrate_g and avg_fat_g use their own observed days. avg_energy_balance_kcal averages only paired daily differences. Its denominator is balance_days. Subtracting two averages with different coverage would give a different answer.

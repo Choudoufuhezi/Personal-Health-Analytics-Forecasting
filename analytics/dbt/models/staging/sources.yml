@@ -11,5 +11,7 @@ sources:
       - name: data_sources
       - name: body_measurements
       - name: activity_daily
+      - name: meals
+      - name: meal_items
       - name: nutrition_daily
       - name: sleep_sessions
