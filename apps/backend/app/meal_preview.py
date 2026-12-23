@@ -1,0 +1,170 @@
+"""Interactive meal preview. Prints a reviewable estimate without writing daily totals."""
+
+import argparse
+import json
+import os
+import sys
+from datetime import UTC, datetime
+from decimal import Decimal, InvalidOperation
+from pathlib import Path
+
+import httpx
+from PIL import Image
+
+from app.meal_providers import (
+    NUTRIENTS,
+    Candidate,
+    Nutrients,
+    clean_photo,
+    per_100g,
+    recognize,
+    search,
+)
+
+
+def portion(values: Nutrients, grams: Decimal) -> Nutrients:
+    return {k: None if v is None else v * grams / 100 for k, v in values.items()}
+
+
+def totals(items: list[Nutrients]) -> Nutrients:
+    # A missing field in one item makes that nutrient unknown for the whole meal.
+    result: Nutrients = {}
+    for name in NUTRIENTS:
+        values = [value for row in items if (value := row[name]) is not None]
+        result[name] = sum(values, Decimal(0)) if items and len(values) == len(items) else None
+    return result
+
+
+def display(values: Nutrients) -> dict[str, str | None]:
+    return {k: None if v is None else f"{v:.2f}" for k, v in values.items()}
+
+
+def ask(message: str) -> str:
+    print(message, file=sys.stderr, end=" ", flush=True)
+    return input().strip()
+
+
+def review(client: httpx.Client, suggestion: Candidate | None) -> dict | None:
+    if suggestion:
+        print(
+            f"Suggested {ascii(suggestion.food)}, {suggestion.low_g}-{suggestion.high_g} g",
+            file=sys.stderr,
+        )
+    while True:
+        query = ask("USDA search [Enter accepts suggestion, - skips]:")
+        if query == "-":
+            return None
+        if not query and suggestion:
+            query = suggestion.food
+        if not query or len(query) > 120 or not query.isprintable():
+            continue
+        matches = search(client, query)
+        if not matches:
+            print("No match. Try another description.", file=sys.stderr)
+            continue
+        for i, (_, description) in enumerate(matches, 1):
+            print(i, ascii(description), file=sys.stderr)
+        choice = ask("Match number [Enter searches again, - skips]:")
+        if choice == "-":
+            return None
+        if choice in {str(i) for i in range(1, len(matches) + 1)}:
+            break
+    food_id, description = matches[int(choice) - 1]
+    while True:
+        try:
+            grams = Decimal(ask("Confirmed grams (0.01 to 10000):"))
+            if (
+                grams.is_finite()
+                and Decimal("0.01") <= grams <= 10000
+                and grams.as_tuple().exponent in range(-2, 5)
+            ):
+                break
+        except InvalidOperation:
+            pass
+    values = per_100g(client, food_id)
+    return {
+        "suggestion": suggestion.model_dump() if suggestion else None,
+        "query": query,
+        "fdc_id": food_id,
+        "food": description,
+        "retrieved_at": datetime.now(UTC).isoformat(),
+        "grams": str(grams),
+        "per_100g": values,
+        "estimate": portion(values, grams),
+    }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--photo", type=Path, help="Local JPEG or PNG")
+    mode.add_argument("--manual", action="store_true", help="Skip Gemini and search USDA")
+    mode.add_argument("--demo", action="store_true", help="Offline fictional calculation")
+    args = parser.parse_args()
+    if args.demo:
+        sample: Nutrients = {
+            "energy_intake_kcal": Decimal(150),
+            "protein_g": Decimal(8),
+            "carbohydrate_g": Decimal(25),
+            "fat_g": Decimal(2),
+        }
+        print(json.dumps({"offline_example_150g": display(portion(sample, Decimal(150)))}))
+        return
+
+    suggestions = []
+    report: dict = {"source": "USDA SR Legacy", "items": []}
+    if args.photo:
+        key = os.getenv("GEMINI_API_KEY")
+        model = os.getenv("GEMINI_MODEL")
+        if not key or not model:
+            raise SystemExit("Set GEMINI_API_KEY and GEMINI_MODEL locally or use --manual.")
+        photo = clean_photo(args.photo)
+        if (
+            ask(f"Send resized photo without metadata to Google ({model})? Charges may apply [y/N]")
+            != "y"
+        ):
+            return
+        with httpx.Client(timeout=60) as vision:
+            analysis = recognize(vision, photo, key, model)
+        suggestions = analysis.items
+        report.update(model=model, analysis=analysis.model_dump())
+        print("Check ingredients and portions:", ascii(analysis.uncertainties), file=sys.stderr)
+        if not suggestions:
+            print("No foods recognized. Add manually if appropriate.", file=sys.stderr)
+
+    if ask("Send food search terms and selected IDs to USDA? [y/N]") != "y":
+        return
+    with httpx.Client(timeout=20, params={"api_key": os.getenv("FDC_API_KEY") or "DEMO_KEY"}) as db:
+        for suggestion in suggestions:
+            if item := review(db, suggestion):
+                report["items"].append(item)
+        while ask("Add an item (e.g. cooking oil)? [y/N]") == "y":
+            if item := review(db, None):
+                report["items"].append(item)
+
+    if not report["items"]:
+        print("No confirmed items.", file=sys.stderr)
+        return
+    report["meal_estimate"] = display(totals([item["estimate"] for item in report["items"]]))
+    print(json.dumps(report, indent=2, default=str))
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except httpx.HTTPStatusError as error:
+        raise SystemExit(
+            f"Provider HTTP {error.response.status_code}. Check key, model or quota."
+        ) from None
+    except (
+        OSError,
+        httpx.HTTPError,
+        Image.DecompressionBombError,
+        ValueError,
+        ArithmeticError,
+        LookupError,
+        TypeError,
+        AttributeError,
+        EOFError,
+    ):
+        raise SystemExit("Check photo, input or provider response. Nothing saved.") from None

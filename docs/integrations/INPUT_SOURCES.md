@@ -35,7 +35,7 @@
 
 ## Proposed internal interface boundaries
 
-The [v0.0.2 local API](../api/BODY_MEASUREMENTS.md) now supports body entry, CSV import and CSV report retrieval. [Google Health sync](GOOGLE_HEALTH.md) is available on demand. Apple Health import and meal analysis remain proposals.
+The [v0.0.2 local API](../api/BODY_MEASUREMENTS.md) now supports body entry, CSV import and CSV report retrieval. [Google Health sync](GOOGLE_HEALTH.md) is available on demand. Apple Health import remains planned. [Meal preview](MEAL_PREVIEW.md) is a standalone experiment.
 
 | Local route | Responsibility |
 | --- | --- |

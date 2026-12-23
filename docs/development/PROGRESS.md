@@ -1,5 +1,9 @@
 # Development progress
 
+## Meal photo preview
+
+The [read-only CLI](../integrations/MEAL_PREVIEW.md) supports optional Gemini suggestions, reviewed USDA matches and meal totals. A public cooked rice search and detail lookup ran against USDA. Gemini responses were simulated. Live photo accuracy and cost remain unverified. Compose checks passed with 61 backend tests. No meal persistence or dashboard upload yet.
+
 ## Google Health import
 
 [Sync Fitbit](../integrations/GOOGLE_HEALTH.md) imports daily activity and sleep sessions into Personal on demand. The live seven-day pilot, replay and 90-day backfill ran locally. App totals can differ from Google aggregates. Automated checks use fictional data. Scheduled sync, provider deletion handling and vitals remain future work.
