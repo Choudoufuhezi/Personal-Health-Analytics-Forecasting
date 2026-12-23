@@ -1,5 +1,9 @@
 # Development progress
 
+## Photo analysis API
+
+[Personal previews](../api/MEALS.md#photo-analysis) now expose the destination, photo analysis, reviewed USDA search and selected food portions. The dashboard proxy forwards preview requests. Simulated providers and a fictional image verified the handoff to a rollback-only meal save. Compose checks passed with 113 backend tests. The formatting check excluded the existing missing newline in app/measurements/models.py. Live external inference through HTTP, the upload UI and daily aggregation remain unverified or pending.
+
 ## Confirmed meal API
 
 [Meal CRUD](../api/MEALS.md) supports manual and reviewed items, optional model provenance, idempotent creation, version-checked edits and deletion, and inclusive local-date lists. Item values come from PostgreSQL snapshots. Meal totals preserve unknown nutrients. The shared ingestion writer now handles a backward wall-clock adjustment without violating the run duration check.

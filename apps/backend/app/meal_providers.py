@@ -17,12 +17,20 @@ NUTRIENTS = {
 type Nutrients = dict[str, Decimal | None]
 
 
+MAX_PHOTO_BYTES = 10_000_000
+
+
 def clean_photo(path: Path) -> bytes:
     with path.open("rb") as source:
-        data = source.read(10_000_001)
-    if len(data) > 10_000_000:
+        return prepare_photo(source.read(MAX_PHOTO_BYTES + 1))
+
+
+def prepare_photo(data: bytes, media_type: str | None = None) -> bytes:
+    if len(data) > MAX_PHOTO_BYTES:
         raise ValueError("Photo exceeds 10 MB")
     with Image.open(io.BytesIO(data), formats=["JPEG", "PNG"]) as image:
+        if media_type and image.get_format_mimetype() != media_type:
+            raise ValueError("Image type mismatch")
         if image.width * image.height > 25_000_000 or getattr(image, "is_animated", False):
             raise ValueError("Use a single image up to 25 MP")
         image.thumbnail((1536, 1536))
@@ -46,6 +54,10 @@ def search(client: httpx.Client, query: str) -> list[tuple[int, str]]:
 
 
 def per_100g(client: httpx.Client, food_id: int) -> Nutrients:
+    return food_details(client, food_id)[1]
+
+
+def food_details(client: httpx.Client, food_id: int) -> tuple[str, Nutrients]:
     response = client.get(f"{FDC}/food/{food_id}")
     response.raise_for_status()
     food = response.json()
@@ -60,4 +72,8 @@ def per_100g(client: httpx.Client, food_id: int) -> Nutrients:
             if not value.is_finite() or value < 0:
                 raise ValueError("Invalid nutrient")
             amounts[nutrient["id"], unit.lower()] = value
-    return {name: amounts.get(code) for name, code in NUTRIENTS.items()}
+    return food["description"], {name: amounts.get(code) for name, code in NUTRIENTS.items()}
+
+
+def portion(values: Nutrients, grams: Decimal) -> Nutrients:
+    return {k: None if v is None else v * grams / 100 for k, v in values.items()}

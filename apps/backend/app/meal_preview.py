@@ -12,7 +12,7 @@ import httpx
 from dotenv import dotenv_values
 from PIL import Image
 
-from app.meal_providers import NUTRIENTS, Nutrients, clean_photo, per_100g, search
+from app.meal_providers import NUTRIENTS, Nutrients, clean_photo, per_100g, portion, search
 from app.vision.factory import ConfigurationError, get_vision_provider
 from app.vision.schemas import Candidate, FoodSuggestion
 
@@ -27,10 +27,6 @@ def settings() -> dict[str, str]:
     ):
         config.pop("VISION_API_KEY", None)
     return {**config, **os.environ}
-
-
-def portion(values: Nutrients, grams: Decimal) -> Nutrients:
-    return {k: None if v is None else v * grams / 100 for k, v in values.items()}
 
 
 def totals(items: list[Nutrients]) -> Nutrients:

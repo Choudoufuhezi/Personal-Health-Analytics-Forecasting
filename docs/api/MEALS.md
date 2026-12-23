@@ -1,6 +1,6 @@
 # Confirmed meal API
 
-Use [Swagger](http://127.0.0.1:8000/docs) on the local API. Reads default to demo. Specify dataset=demo or dataset=personal on writes. Personal access always requires the local Google owner session. The service takes confirmed food snapshots as input. It makes no vision or USDA requests.
+Use [Swagger](http://127.0.0.1:8000/docs) on the local API. Reads default to demo. Specify dataset=demo or dataset=personal on writes. Personal access always requires the local Google owner session. The CRUD routes take confirmed food snapshots as input and make no external requests. See [photo analysis](#photo-analysis) for the separate preview workflow.
 
 | Method | Path | Behaviour |
 | --- | --- | --- |
@@ -44,3 +44,32 @@ The local day is 2025-01-01. The meal provides 180 kcal and 12 g of protein. Fat
 - Optional estimation includes provider, model, optional model_version, estimated_at with offset and analysis containing items and uncertainties. Each suggestion has food, low_g, high_g and alternatives. Use a unique zero-based suggestion_index on a confirmed item to reference the original suggestion. Manual additions omit it. A PUT preserves the original analysis even when omitted and rejects attempts to overwrite it. Resend desired item links with the full list.
 - A repeated POST with the same key and original data returns the latest snapshot, or 404 after deletion. A different payload with the same key or a stale revision returns 409. Invalid input returns 422.
 - The [daily nutrition API](NUTRITION.md) and current dashboard still use separate whole-day totals. Meal aggregation and photo upload remain pending. Do not submit a meal as a replacement daily total.
+
+## Photo analysis
+
+Use the same browser host for Google login and API calls. All four routes require the owner session and dataset=personal. Demo never calls external providers. Configure the [vision service and USDA key](../integrations/MEAL_PREVIEW.md) in the root .env and recreate the API after changes. In containers, loopback points to the API container itself. Custom external endpoints require HTTPS.
+
+| Request under /api/v1/meals | Input | Result |
+| --- | --- | --- |
+| GET /vision?dataset=personal | None | Configured provider, destination and model. Show these before asking for consent. |
+| POST /analyze?dataset=personal&consent=vision | Raw image/jpeg or image/png bytes | An estimation object ready for the meal API. No USDA lookup. |
+| POST /foods/search?dataset=personal&consent=usda | {"query":"cream"} | Up to five SR Legacy matches with fdc_id and food_name. |
+| POST /foods/preview?dataset=personal&consent=usda | {"fdc_id":168878,"confirmed_weight_g":150,"suggestion_index":0} | Selected food snapshot in item plus computed amounts. The ID illustrates cooked rice. |
+
+Send the photo as a binary body without a multipart envelope. In a browser, after the user approves sharing the photo:
+
+```js
+const response = await fetch('/api/v1/meals/analyze?dataset=personal&consent=vision', {
+  method: 'POST',
+  headers: { 'Content-Type': file.type },
+  body: file,
+})
+if (!response.ok) throw new Error('Photo analysis failed')
+const estimation = await response.json()
+```
+
+The API accepts a still image up to 10,000,000 bytes and 25 megapixels. It removes metadata, corrects orientation and scales to a maximum side of 1536 pixels in memory. Visible content goes to the configured provider. Review its terms and costs. The API does not save a photo or meal during preview.
+
+Review estimation.analysis.items. If alternatives are present, show each food and its own gram range and request a choice. Ask separately before sending approved food terms and IDs to USDA. Only the selected ID goes to the detail service. Grams and zero-based suggestion_index stay local. Omit suggestion_index for manual additions. The preview returns exact decimal strings or nulls. Use the returned item objects and the original estimation in the [confirmed POST](#example) only after review. The dashboard proxy exposes just these four preview paths for now.
+
+Missing login returns 401. Oversize uploads return 413, unsupported types 415, and missing consent, invalid input or unreadable images 422. Rate limiting returns 429. Upstream rejection or malformed output returns 502, missing vision configuration 503 and timeouts 504. No automatic retry or fallback occurs.

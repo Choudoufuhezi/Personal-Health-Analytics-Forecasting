@@ -44,6 +44,6 @@ The [v0.0.2 local API](../api/BODY_MEASUREMENTS.md) now supports body entry, CSV
 | `POST /api/v1/integrations/google/sync` | Start a bounded read for an already authorized connection. Return a run ID. |
 | `GET /api/v1/ingestion-runs/{id}` | Show progress, data coverage and errors scoped to the active owner. |
 | `POST /api/v1/import/apple-health` | Future local XML import with a type allowlist and size limits. |
-| `POST /api/v1/meals/analyze` | Future optional candidate generation. Only a separate confirmed save creates a meal. |
+| `POST /api/v1/meals/analyze` | [Owner-only photo analysis](../api/MEALS.md#photo-analysis). Only a separate confirmed save creates a meal. |
 
 All adapters should enter the same [revision and quality pipeline](../architecture/DATA_FLOW.md). Introduce provider-specific storage only after verifying example payloads. Keep the demo database offline and use fictional fixtures for tests.

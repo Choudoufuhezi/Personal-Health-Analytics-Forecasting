@@ -4,6 +4,8 @@ The [dashboard](../development/DASHBOARD.md) consumes the existing profile and a
 
 See [analytics API](../analytics/ANALYTICS.md) for four read endpoints with inclusive date filters, source selection and coverage definitions.
 
+The [photo analysis endpoints](MEALS.md#photo-analysis) accept authenticated Personal previews through the dashboard proxy or direct API.
+
 See [confirmed meals](MEALS.md) for per-meal reads, edits and deletion with revision checks.
 
 ## Personal access
