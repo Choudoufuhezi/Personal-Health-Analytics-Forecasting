@@ -36,7 +36,7 @@ For a read-only example, compare [the original totals](http://127.0.0.1:8000/api
 
 ## Meal storage (migration 0004)
 
-[Meal revisions](../database/DATA_DICTIONARY.md#appmeals) are separate from this daily API. No meal write endpoint is exposed yet. The dashboard continues to read daily totals only. Never PUT individual meals here.
+[Meal revisions](../database/DATA_DICTIONARY.md#appmeals) are separate from this daily API. Use the [meal API](MEALS.md) for confirmed meals. The dashboard continues to read daily totals only. Never PUT individual meals here.
 
 The planned aggregation will prefer a current explicit daily intake or macro over its corresponding meal sum. For each field without an explicit total, use confirmed items only when every included item has that field. Never add a manual day to a meal sum. Report coverage separately since recorded meals may omit an entire eating occasion.
 

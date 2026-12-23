@@ -55,7 +55,11 @@ class MeasurementStore:
         self.conn.execute(
             update(runs)
             .where(runs.c.id == run_id, runs.c.user_id == self.owner)
-            .values(status=status, finished_at=func.clock_timestamp())
+            # A host clock adjustment can move the wall clock behind the transaction start.
+            .values(
+                status=status,
+                finished_at=func.greatest(runs.c.created_at, func.clock_timestamp()),
+            )
         )
 
     def latest_revision(self, source_id: UUID, event_key: str):

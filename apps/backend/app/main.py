@@ -9,6 +9,7 @@ from app.db import Dataset, check_identity, engine
 from app.fitbit_sync import router as fitbit_router
 from app.google_auth import router as google_router
 from app.google_auth import session_owner
+from app.meals.routes import router as meals_router
 from app.measurements.routes import router as measurements_router
 from app.nutrition import router as nutrition_router
 from app.profiles import router as profile_router
@@ -60,4 +61,5 @@ app.include_router(fitbit_router)
 app.include_router(profile_router)
 app.include_router(measurements_router)
 app.include_router(nutrition_router)
+app.include_router(meals_router)
 app.include_router(analytics_router)

@@ -4,6 +4,8 @@ The [dashboard](../development/DASHBOARD.md) consumes the existing profile and a
 
 See [analytics API](../analytics/ANALYTICS.md) for four read endpoints with inclusive date filters, source selection and coverage definitions.
 
+See [confirmed meals](MEALS.md) for per-meal reads, edits and deletion with revision checks.
+
 ## Personal access
 
 All requests selecting dataset=personal require the local owner session, including reads, CSV uploads and writes through the direct API. Missing or expired sessions return 401. Demo remains available without login. See [Google setup](../integrations/GOOGLE_LOGIN.md).

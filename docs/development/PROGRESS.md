@@ -1,10 +1,16 @@
 # Development progress
 
+## Confirmed meal API
+
+[Meal CRUD](../api/MEALS.md) supports manual and reviewed items, optional model provenance, idempotent creation, version-checked edits and deletion, and inclusive local-date lists. Item values come from PostgreSQL snapshots. Meal totals preserve unknown nutrients. The shared ingestion writer now handles a backward wall-clock adjustment without violating the run duration check.
+
+Compose lint, type checks and 106 backend tests passed. Formatting checks excluded the pre-existing missing newline in app/measurements/models.py. Photo analysis over HTTP, dashboard entry and dbt aggregation remain pending.
+
 ## Meal schema and migration 0004
 
 [Meal revisions](../database/DATA_DICTIONARY.md#appmeals) now support immutable item snapshots and optional model analysis. The migration ran on both local stores without changing source or daily nutrition counts. Isolated migration checks covered a fresh install, downgrade and upgrade without meal data, and refusal to downgrade after a meal deletion. All 94 backend tests passed in the isolated project. Both local dbt targets passed 18 tests each. Ruff formatting excluded an unrelated missing final newline in app/measurements/models.py.
 
-The CLI still previews only. Meal CRUD, dashboard entry and [daily reconciliation](../api/NUTRITION.md#meal-storage-migration-0004) remain pending. No automatic backfill from daily totals or photo retention.
+The CLI still previews only. Dashboard entry and [daily reconciliation](../api/NUTRITION.md#meal-storage-migration-0004) remain pending. No automatic backfill from daily totals or photo retention.
 
 ## Conditional food review
 

@@ -1,0 +1,109 @@
+from datetime import date, datetime
+from decimal import Decimal
+from typing import Annotated, Literal, Self
+from uuid import UUID
+from zoneinfo import ZoneInfo
+
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from app.db import Dataset
+from app.measurements.models import resolve_time
+from app.vision.schemas import Suggestions
+
+Amount = Annotated[Decimal, Field(ge=0, max_digits=12, decimal_places=6)]
+Name = Annotated[str, Field(min_length=1, max_length=200)]
+
+
+class Input(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True, allow_inf_nan=False)
+
+
+class Estimation(Input):
+    provider: Name
+    model: Name
+    model_version: Name | None = None
+    estimated_at: AwareDatetime
+    analysis: Suggestions
+
+
+class MealItem(Input):
+    food_name: Name
+    confirmed_weight_g: Decimal = Field(ge=Decimal("0.01"), le=10000, decimal_places=2)
+    fdc_id: int | None = Field(None, gt=0, le=2**63 - 1)
+    retrieved_at: AwareDatetime | None = None
+    suggestion_index: int | None = Field(None, ge=0, lt=20)
+    energy_kcal_100g: Amount | None = None
+    protein_g_100g: Amount | None = None
+    carbohydrate_g_100g: Amount | None = None
+    fat_g_100g: Amount | None = None
+
+    @model_validator(mode="after")
+    def validate_source(self) -> Self:
+        if (self.fdc_id is None) != (self.retrieved_at is None):
+            raise ValueError("Supply fdc_id and retrieved_at together")
+        amounts = (
+            self.energy_kcal_100g,
+            self.protein_g_100g,
+            self.carbohydrate_g_100g,
+            self.fat_g_100g,
+        )
+        if all(value is None for value in amounts):
+            raise ValueError("At least one per-100-g amount is required")
+        return self
+
+
+class Meal(Input):
+    consumed_at: datetime
+    zone: Name
+    meal_type: Literal["breakfast", "lunch", "dinner", "snack", "other"]
+    items: list[MealItem] = Field(min_length=1, max_length=100)
+    estimation: Estimation | None = None
+
+    @field_validator("consumed_at", mode="before")
+    @classmethod
+    def require_timestamp(cls, value):
+        if isinstance(value, datetime):
+            return value
+        if not isinstance(value, str) or "T" not in value:
+            raise ValueError("Supply a timestamp including the time")
+        return value
+
+    @model_validator(mode="after")
+    def validate_meal(self) -> Self:
+        self.consumed_at = resolve_time(self.consumed_at, self.zone)
+        indexes = [
+            item.suggestion_index for item in self.items if item.suggestion_index is not None
+        ]
+        if len(indexes) != len(set(indexes)):
+            raise ValueError("Each suggestion can only be selected once")
+        return self
+
+    @property
+    def day(self) -> date:
+        return self.consumed_at.astimezone(ZoneInfo(self.zone)).date()
+
+
+class Amounts(BaseModel):
+    energy_kcal: Decimal | None
+    protein_g: Decimal | None
+    carbohydrate_g: Decimal | None
+    fat_g: Decimal | None
+
+
+class SavedItem(MealItem, Amounts):
+    position: int
+
+
+class SavedMeal(BaseModel):
+    dataset: Dataset
+    id: UUID
+    record_id: UUID
+    revision: int
+    created_at: datetime
+    consumed_at: datetime
+    zone: str
+    local_date: date
+    meal_type: str
+    items: list[SavedItem]
+    estimation: Estimation | None
+    totals: Amounts
