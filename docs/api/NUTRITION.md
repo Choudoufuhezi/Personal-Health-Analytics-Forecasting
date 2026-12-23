@@ -34,6 +34,12 @@ The optional reported expenditure is **total daily expenditure including resting
 
 For a read-only example, compare [the original totals](http://127.0.0.1:8000/api/v1/nutrition/2025-01-01?dataset=demo) with [the combined daily result](http://127.0.0.1:8000/api/v1/analytics/daily?dataset=demo&start=2025-01-01&end=2025-01-01). The fictional sample has 2,027 kcal intake and 1,992 kcal expenditure, yielding a signed difference of +35 kcal.
 
+## Meal storage (migration 0004)
+
+[Meal revisions](../database/DATA_DICTIONARY.md#appmeals) are separate from this daily API. No meal write endpoint is exposed yet. The dashboard continues to read daily totals only. Never PUT individual meals here.
+
+The planned aggregation will prefer a current explicit daily intake or macro over its corresponding meal sum. For each field without an explicit total, use confirmed items only when every included item has that field. Never add a manual day to a meal sum. Report coverage separately since recorded meals may omit an entire eating occasion.
+
 ## Scope
 
 The [meal preview](../integrations/MEAL_PREVIEW.md) uses a configurable vision provider, runs separately from these routes and does not submit its estimates.

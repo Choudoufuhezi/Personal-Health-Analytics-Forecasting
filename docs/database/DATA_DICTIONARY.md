@@ -2,7 +2,7 @@
 
 **v0.1.0 proposal** · [ERD](ERD.md) · [Transformation rules](../architecture/DATA_FLOW.md)
 
-Revision 0002 adds [daily nutrition](#appnutrition_daily). Revision 0001 implements the original tables in [SQLAlchemy Core](../../apps/backend/app/schema_v1.py). Cross-record forecast rules below describe future service validation. History triggers currently reject updates and deletes. A dedicated permanent erasure workflow has yet to be implemented.
+Revision 0004 adds [meal snapshots](#appmeals). Revision 0002 adds [daily nutrition](#appnutrition_daily). Revision 0001 implements the original tables in [SQLAlchemy Core](../../apps/backend/app/schema_v1.py). Cross-record forecast rules below describe future service validation. History triggers currently reject updates and deletes. A dedicated permanent erasure workflow has yet to be implemented.
 
 ## Analytical views
 
@@ -61,7 +61,7 @@ One immutable accepted revision. Unique `(user_id, source_id, kind, event_key, r
 | Field | Type | Meaning and checks |
 | --- | --- | --- |
 | source_id, run_id | uuid each | Together with user_id reference raw.ingestion_runs by source and ID |
-| kind | text | body, activity, nutrition or sleep |
+| kind | text | body, activity, meal, nutrition or sleep |
 | event_key | text | Stable source event identifier, retained through edits |
 | revision | integer | Starts at 1 and increments by one within an event |
 | operation | text | upsert or delete |
@@ -104,6 +104,36 @@ One measurement session per revision. Require at least one numeric measurement. 
 | skeletal_muscle_kg | numeric(7,3)? | Positive skeletal muscle mass in kg, never inferred from lean mass |
 | waist_cm | numeric(6,2)? | Positive circumference in cm |
 | methods | jsonb | Exactly one entry per present metric, each measured, estimated or unknown |
+
+### app.meals
+
+One complete meal per upsert revision, independent of daily totals. The first raw meal record UUID as text is the stable event_key. Reuse that key and source for every correction and deletion. Each upsert must include its header, all items and any AI estimate in one transaction. A delete has only the raw revision. The source and capture zone live on raw.source_records. Use its created_at for historical cutoffs before ranking revisions. Do not infer availability from consumed_at.
+
+| Column | Type | Rule |
+| --- | --- | --- |
+| record_id, user_id | uuid | Revision primary key and owner referencing raw.source_records |
+| consumed_at | timestamptz | Finite instant of eating |
+| local_date | date | Must match consumed_at in the revision zone |
+| meal_type | text | breakfast, lunch, dinner, snack or other |
+| item_count | integer | Positive number of confirmed items |
+| has_ai | boolean | True requires exactly one estimation. Defaults to false |
+
+### app.meal_items
+
+One selected food per position in a revision. The composite primary key is (record_id, position). The owner and revision reference app.meals. Positions run from 1 to item_count without gaps.
+
+| Column | Type | Rule |
+| --- | --- | --- |
+| food_name | text | Confirmed nonblank description |
+| confirmed_weight_g | numeric(7,2) | 0.01 to 10000 edible grams |
+| fdc_id?, retrieved_at? | bigint, timestamptz | Positive USDA ID and time of lookup, both absent for manual nutrient values |
+| suggestion_index? | integer | Zero-based index into analysis.items, unique per revision. Omit for additions |
+| energy_kcal_100g?, protein_g_100g?, carbohydrate_g_100g?, fat_g_100g? | numeric(12,6) | Frozen per-100-g snapshot. At least one nonnegative finite amount required |
+| energy_kcal?, protein_g?, carbohydrate_g?, fat_g? | generated numeric | Snapshot times confirmed grams divided by 100. Preserve nulls and round after summing |
+
+### raw.ai_estimations
+
+One optional vision result per meal revision. The primary key record_id and owner user_id reference app.meals. Store provider, requested model (both nonblank text), model_version (nullable text), estimated_at (finite timestamptz) and analysis (JSONB). Preserve the validated items and uncertainties arrays, including original alternatives and gram ranges. Store no photos or credentials. Carry the original analysis forward when correcting a portion. A revised meal may link confirmed items to different suggestions.
 
 ### app.nutrition_daily
 

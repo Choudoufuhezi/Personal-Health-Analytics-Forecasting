@@ -1,5 +1,11 @@
 # Development progress
 
+## Meal schema and migration 0004
+
+[Meal revisions](../database/DATA_DICTIONARY.md#appmeals) now support immutable item snapshots and optional model analysis. The migration ran on both local stores without changing source or daily nutrition counts. Isolated migration checks covered a fresh install, downgrade and upgrade without meal data, and refusal to downgrade after a meal deletion. All 94 backend tests passed in the isolated project. Both local dbt targets passed 18 tests each. Ruff formatting excluded an unrelated missing final newline in app/measurements/models.py.
+
+The CLI still previews only. Meal CRUD, dashboard entry and [daily reconciliation](../api/NUTRITION.md#meal-storage-migration-0004) remain pending. No automatic backfill from daily totals or photo retention.
+
 ## Meal photo preview
 
 The [read-only CLI](../integrations/MEAL_PREVIEW.md) supports optional Gemini and OpenAI-compatible suggestions, reviewed USDA matches and meal totals. A public cooked rice search and detail lookup ran against USDA. Vision providers were tested with simulated responses only. Live photo accuracy and cost remain unverified. Compose checks passed with 74 backend tests. No meal persistence or dashboard upload yet.

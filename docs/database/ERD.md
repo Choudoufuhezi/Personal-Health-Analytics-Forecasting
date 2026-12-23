@@ -2,7 +2,7 @@
 
 **v0.1.0 proposal** · [Field definitions](DATA_DICTIONARY.md) · [System design](../architecture/SYSTEM_DESIGN.md)
 
-[Migration 0003](../../apps/backend/migrations/versions/0003_google_sync.py) adds Google sync checkpoints, bringing the project to 15 tables. [Migration 0002](../../apps/backend/migrations/versions/0002_nutrition.py) adds daily nutrition for a total of 14 tables across five project schemas. The original 13 tables are implemented in [migration 0001](../../apps/backend/migrations/versions/0001_foundation.py) using the [SQLAlchemy definitions](../../apps/backend/app/schema_v1.py). The [measurement API](../api/BODY_MEASUREMENTS.md) uses the first revision's UUID as the permanent event ID. Forecast computation is planned.
+[Migration 0004](../../apps/backend/migrations/versions/0004_meals.py) adds three [meal tables](DATA_DICTIONARY.md#appmeals) for a total of 18. [Migration 0003](../../apps/backend/migrations/versions/0003_google_sync.py) adds Google sync checkpoints, bringing the project to 15 tables. [Migration 0002](../../apps/backend/migrations/versions/0002_nutrition.py) adds daily nutrition for a total of 14 tables across five project schemas. The original 13 tables are implemented in [migration 0001](../../apps/backend/migrations/versions/0001_foundation.py) using the [SQLAlchemy definitions](../../apps/backend/app/schema_v1.py). The [measurement API](../api/BODY_MEASUREMENTS.md) uses the first revision's UUID as the permanent event ID. Forecast computation is planned.
 
 The first question this model must answer is simple. If I correct yesterday's weight today, can I still see what the model knew yesterday? Each correction creates a new source revision. Predictions and later scores keep their own history.
 
@@ -29,6 +29,35 @@ erDiagram
     source_records ||--o| body_measurements : describes
     source_records ||--o| activity_daily : describes
     source_records ||--o| nutrition_daily : describes
+    source_records ||--o| meals : snapshots
+    meals ||--|{ meal_items : contains
+    meals ||--o| ai_estimations : preserves
+    meals {
+        uuid record_id PK,FK
+        uuid user_id FK
+        timestamptz consumed_at
+        date local_date
+        text meal_type
+        int item_count
+        boolean has_ai
+    }
+    meal_items {
+        uuid record_id PK,FK
+        int position PK
+        uuid user_id FK
+        text food_name
+        numeric confirmed_weight_g
+        bigint fdc_id
+        int suggestion_index
+    }
+    ai_estimations {
+        uuid record_id PK,FK
+        uuid user_id FK
+        text provider
+        text model
+        text model_version
+        jsonb analysis
+    }
     source_records ||--o| sleep_sessions : describes
 
     users {
