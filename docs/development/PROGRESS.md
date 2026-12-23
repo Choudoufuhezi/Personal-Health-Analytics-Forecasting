@@ -6,6 +6,10 @@
 
 The CLI still previews only. Meal CRUD, dashboard entry and [daily reconciliation](../api/NUTRITION.md#meal-storage-migration-0004) remain pending. No automatic backfill from daily totals or photo retention.
 
+## Conditional food review
+
+The CLI prompts for a choice only when the vision provider returns alternative identities. A fictional topping test verifies that selecting whipped cream uses its own portion range and sends only that choice to USDA. The revised schema has been exercised with simulated provider responses. A live Gemini trial returned multiple candidates. Accuracy across meals remains unverified.
+
 ## Meal photo preview
 
 The [read-only CLI](../integrations/MEAL_PREVIEW.md) supports optional Gemini and OpenAI-compatible suggestions, reviewed USDA matches and meal totals. A public cooked rice search and detail lookup ran against USDA. Vision providers were tested with simulated responses only. Live photo accuracy and cost remain unverified. Compose checks passed with 74 backend tests. No meal persistence or dashboard upload yet.

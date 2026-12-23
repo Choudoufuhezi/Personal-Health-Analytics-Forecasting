@@ -13,8 +13,19 @@ class Candidate(BaseModel, extra="forbid", strict=True):
         return self
 
 
+class FoodSuggestion(Candidate):
+    alternatives: list[Candidate] = Field(max_length=2)
+
+    @model_validator(mode="after")
+    def distinct_foods(self):
+        names = [self.food, *(item.food for item in self.alternatives)]
+        if len({name.strip().casefold() for name in names}) != len(names):
+            raise ValueError("Food options must be distinct")
+        return self
+
+
 class Suggestions(BaseModel, extra="forbid", strict=True):
-    items: list[Candidate] = Field(max_length=20)
+    items: list[FoodSuggestion] = Field(max_length=20)
     uncertainties: list[str] = Field(max_length=20)
 
 

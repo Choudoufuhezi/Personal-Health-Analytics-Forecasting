@@ -11,7 +11,7 @@ from PIL import Image
 
 from app import meal_preview as preview
 from app.meal_providers import clean_photo
-from app.vision.schemas import Candidate
+from app.vision.schemas import Candidate, FoodSuggestion
 
 
 @pytest.fixture
@@ -45,7 +45,7 @@ def test_photo_review(photo, monkeypatch, capsys):
             image = base64.b64decode(parts[1]["inlineData"]["data"])
             assert b"fictional-secret" not in image
             assert Image.open(io.BytesIO(image)).width == 1536
-            guess = {"food": "stew", "low_g": 100, "high_g": 200}
+            guess = {"food": "stew", "low_g": 100, "high_g": 200, "alternatives": []}
             text = json.dumps({"items": [guess], "uncertainties": ["oil"]})
             data = {"finishReason": "STOP", "content": {"parts": [{"text": text}]}}
             return httpx.Response(200, json={"candidates": [data], "modelVersion": "test-v2"})
@@ -99,3 +99,43 @@ def test_bad_input(photo):
         clean_photo(photo)
     with pytest.raises(ValueError):
         Candidate(food="toast", low_g=120, high_g=10)
+
+
+@pytest.fixture
+def topping():
+    return FoodSuggestion(
+        food="ice cream",
+        low_g=80,
+        high_g=140,
+        alternatives=[Candidate(food="whipped cream", low_g=30, high_g=60)],
+    )
+
+
+def test_uncertain_food_only_queries_selected_match(topping, monkeypatch, capsys):
+    answers = iter(["", "3", "2", "1", "45"])
+    monkeypatch.setattr(preview, "ask", lambda _: next(answers))
+    queries = []
+
+    def search(client, term):
+        queries.append(term)
+        return [(123, "cream")]
+
+    monkeypatch.setattr(preview, "search", search)
+    monkeypatch.setattr(preview, "per_100g", lambda *_: {"energy_intake_kcal": Decimal(200)})
+    item = preview.review(None, topping)
+    assert queries == ["whipped cream"]
+    assert item["suggestion"] == topping.alternatives[0].model_dump()
+    assert item["estimate"]["energy_intake_kcal"] == 90
+    assert "Estimated portion: 30-60 g" in capsys.readouterr().err
+
+
+def test_skip_or_replace(topping, monkeypatch):
+    monkeypatch.setattr(preview, "ask", lambda _: "-")
+    assert preview.review(None, topping) is None
+    monkeypatch.setattr(preview, "ask", lambda _: "yogurt")
+    assert preview.choose_food(topping) == (None, "yogurt")
+
+
+def test_duplicate_alternatives_rejected(topping):
+    with pytest.raises(ValueError):
+        FoodSuggestion(**{**topping.model_dump(), "food": "Whipped Cream"})

@@ -70,7 +70,7 @@ def test_chat_contract(monkeypatch, provider):
         assert image["url"] == "data:image/jpeg;base64,YWJj"
         schema = body["response_format"]["json_schema"]
         assert schema["strict"] and not schema["schema"]["additionalProperties"]
-        item = {"food": "soup", "low_g": 120, "high_g": 220}
+        item = {"food": "soup", "low_g": 120, "high_g": 220, "alternatives": []}
         content = json.dumps({"items": [item], "uncertainties": []})
         choice = {"finish_reason": "stop", "message": {"content": content}}
         return httpx.Response(200, json={"model": "example-v2", "choices": [choice]})

@@ -44,8 +44,12 @@ Pop-Location
 ```
 
 1. Choose a still JPEG or PNG up to 10 MB and 25 megapixels. The command corrects orientation, limits the longest side to 1536 pixels and re-encodes without original metadata in memory. Visible image content remains. Only an explicit y sends the image and food prompt to the displayed destination.
-2. Review guesses, portion ranges and unresolved ingredients. A separate y enables USDA lookups. Edit each search before sending it, or type - to skip. Only the search text and selected ID go to USDA along with API authentication. Confirm the food and enter grams. Include overlooked foods and cooking oil manually.
+2. Review guesses, portion ranges and unresolved ingredients. A separate y enables USDA lookups. For a clear identification, press Enter to search the suggestion or type a correction. When an item has alternatives, choose a number or type another food before any search for that item. A choice searches immediately. Type - to skip. Each interpretation has its own gram range. Only one can contribute to the meal. Portion uncertainty alone does not trigger this choice. Only the search text and selected ID go to USDA along with API authentication. Confirm the food and enter grams. Include overlooked foods and cooking oil manually.
 3. Read the JSON in the terminal. It includes provider, requested model, model_version (the returned identifier or null, possibly an alias), the original analysis, selected SR Legacy IDs, retrieval times, nutrients per 100 g, portions and totals for reviewed items only. Unknown nutrients remain null through aggregation. No photos or results are written by the tool. Treat terminal history and redirected output as private.
+
+## Recognition contract
+
+Each item has food, low_g, high_g and a required alternatives array. Both providers use the same schema. An empty array means no extra choice. Up to two distinct alternatives may each specify a food and an independent gram range. The model decides when the visual evidence is ambiguous. It may still miss a plausible alternative. The report keeps the full analysis alongside the reviewed items and confirmed weights.
 
 ## Validation
 

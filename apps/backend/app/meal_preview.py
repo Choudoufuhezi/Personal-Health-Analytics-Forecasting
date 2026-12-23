@@ -14,7 +14,7 @@ from PIL import Image
 
 from app.meal_providers import NUTRIENTS, Nutrients, clean_photo, per_100g, search
 from app.vision.factory import ConfigurationError, get_vision_provider
-from app.vision.schemas import Candidate
+from app.vision.schemas import Candidate, FoodSuggestion
 
 
 def settings() -> dict[str, str]:
@@ -51,23 +51,43 @@ def ask(message: str) -> str:
     return input().strip()
 
 
-def review(client: httpx.Client, suggestion: Candidate | None) -> dict | None:
-    if suggestion:
-        print(
-            f"Suggested {ascii(suggestion.food)}, {suggestion.low_g}-{suggestion.high_g} g",
-            file=sys.stderr,
-        )
+def choose_food(item: FoodSuggestion) -> tuple[Candidate | None, str]:
+    options = [Candidate(food=item.food, low_g=item.low_g, high_g=item.high_g), *item.alternatives]
+    print("Which food is this?", file=sys.stderr)
+    for index, option in enumerate(options, 1):
+        print(f"{index}. {ascii(option.food)} ({option.low_g}-{option.high_g} g)", file=sys.stderr)
     while True:
+        answer = ask("Choose a number, type another food, or - to skip:")
+        if answer in {str(i) for i in range(1, len(options) + 1)}:
+            selected = options[int(answer) - 1]
+            return selected, selected.food
+        if answer and not answer.isnumeric() and answer.isprintable() and len(answer) <= 120:
+            return None, answer
+
+
+def review(client: httpx.Client, item: FoodSuggestion | None) -> dict | None:
+    suggestion: Candidate | None = item
+    if item and item.alternatives:
+        suggestion, query = choose_food(item)
+    else:
+        if suggestion:
+            print(
+                f"Suggested {ascii(suggestion.food)}, {suggestion.low_g}-{suggestion.high_g} g",
+                file=sys.stderr,
+            )
         query = ask("USDA search [Enter accepts suggestion, - skips]:")
-        if query == "-":
-            return None
         if not query and suggestion:
             query = suggestion.food
+
+    while True:
+        if query == "-":
+            return None
         if not query or len(query) > 120 or not query.isprintable():
+            query = ask("USDA search [- skips]:")
             continue
         matches = search(client, query)
         if not matches:
-            print("No match. Try another description.", file=sys.stderr)
+            query = ask("No match. Try another description [- skips]:")
             continue
         for i, (_, description) in enumerate(matches, 1):
             print(i, ascii(description), file=sys.stderr)
@@ -76,7 +96,10 @@ def review(client: httpx.Client, suggestion: Candidate | None) -> dict | None:
             return None
         if choice in {str(i) for i in range(1, len(matches) + 1)}:
             break
+        query = ""
     food_id, description = matches[int(choice) - 1]
+    if suggestion and query == suggestion.food:
+        print(f"Estimated portion: {suggestion.low_g}-{suggestion.high_g} g", file=sys.stderr)
     while True:
         try:
             grams = Decimal(ask("Confirmed grams (0.01 to 10000):"))
