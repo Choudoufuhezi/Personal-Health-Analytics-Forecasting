@@ -1,10 +1,26 @@
 # Development progress
 
+## Milestone 2 - Daily features and trends
+
+The [daily feature view](../analytics/ANALYTICS.md#daily-features) returns seven-calendar-day averages, observation counts and one-day lags for energy intake, expenditure, paired balance, sleep, steps and active minutes. The dashboard adds energy views and optional rolling lines for steps and sleep. These features use the latest records. Historical forecast evaluation still requires revision cutoffs. Missing meals can bias intake and balance.
+
+Both dbt targets passed 40 checks. Ruff, mypy, 123 backend tests and nine frontend tests passed. Formatting excluded the existing missing newline in app/measurements/models.py. Browser checks on Demo covered energy inspection, day navigation and mobile layouts. The Google sync CLI also supports weight-only backfills.
+
+## Google Health weight sync
+
+[Weight sync](../integrations/GOOGLE_HEALTH.md) adds a read-only grant and independent checkpoint in migration 0005. Body analytics now consume confirmed Google weight samples through the existing measurement views. Both databases migrated and passed 38 dbt checks each. Backend checks passed with 121 tests and formatting excluded the existing missing newline in app/measurements/models.py. Nine frontend tests passed. Edge verified the upgrade prompt and result counts with fictional grants. Live weight sync and a weight-only backfill were verified after renewed consent.
+
+## Live meal workflow verification
+
+An isolated Compose project with a temporary PostgreSQL database and a fictional signed-in session exercised the [dashboard workflow](DASHBOARD.md#log-a-meal) in Edge. An anonymous request returned 401. A consented upload reached Gemini, the reviewer selected an alternative and adjusted portions, and USDA returned live matches and nutrient values. The confirmed meal, item snapshots and original estimate appeared in PostgreSQL. Retrying the same submission produced one meal. The dbt daily view matched the saved amounts, and Overview and Daily log displayed the rounded values without a manual refresh. Both dbt targets passed 38 checks.
+
+One earlier attempt lost the browser inspection response and another returned HTTP 502 from vision analysis. Neither created a meal. A separate retry completed successfully. The test used illustrative portions and did not validate portion accuracy or repeat Google sign-in. The temporary stack was removed. No personal diary entries were created.
+
 ## Daily meal aggregation
 
 [Daily analytics](../analytics/ANALYTICS.md) now sums current confirmed portions by local day. Explicit daily values take priority per nutrient. The daily API exposes contributing meal revision IDs. Saving in Personal refreshes the dashboard, including the first meal on an empty timeline. A logged day may still be incomplete.
 
-Both dbt targets passed 38 checks using full Jinja parsing after intermittent dependency discovery failures with the static parser. Ruff, mypy, 115 backend tests and nine frontend tests passed. Formatting excluded the existing missing newline in app/measurements/models.py. Demo rollback tests exercised edits, deletion, coverage, weekly averages and mixed intake sources. Edge used simulated requests to verify automatic chart refresh. Real photo inference and personal writes remain untested in this flow.
+Both dbt targets passed 38 checks using full Jinja parsing after intermittent dependency discovery failures with the static parser. Ruff, mypy, 115 backend tests and nine frontend tests passed. Formatting excluded the existing missing newline in app/measurements/models.py. Demo rollback tests exercised edits, deletion, coverage, weekly averages and mixed intake sources. Edge used simulated requests to verify automatic chart refresh. The subsequent live workflow check above covers inference and isolated writes.
 
 ## Frontend upload and review
 

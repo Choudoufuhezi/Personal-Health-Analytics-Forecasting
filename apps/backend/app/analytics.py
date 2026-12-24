@@ -17,7 +17,7 @@ router = APIRouter(prefix="/api/v1/analytics", tags=["Analytics"])
 class AnalyticsQuery(StrEnum):
     daily = """
         select *
-        from analytics.mart_daily_health
+        from analytics.mart_daily_features
         where user_id = :owner
             and date between :start and :end
         order by date

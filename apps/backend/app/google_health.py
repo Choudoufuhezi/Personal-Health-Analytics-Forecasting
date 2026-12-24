@@ -3,7 +3,8 @@
 import random
 import time
 from collections.abc import Iterator
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import httpx
 from fastapi import HTTPException
@@ -12,7 +13,14 @@ from app.google_auth import health_access_token
 
 ROOT = "https://health.googleapis.com/v4/users/me/dataTypes"
 FAMILY = "users/me/dataSourceFamilies/all-sources"
-LIMITS = {"steps": 90, "distance": 90, "total-calories": 14, "active-minutes": 14, "sleep": 14}
+LIMITS = {
+    "steps": 90,
+    "distance": 90,
+    "total-calories": 14,
+    "active-minutes": 14,
+    "sleep": 14,
+    "weight": 7,
+}
 
 
 def midnight(day: date) -> dict:
@@ -23,15 +31,16 @@ def midnight(day: date) -> dict:
 
 
 class HealthReader:
-    def __init__(self, client: httpx.Client):
+    def __init__(self, client: httpx.Client, zone: str = "UTC"):
+        self.zone = ZoneInfo(zone)
         self.client = client
         self.tokens: dict[str, str] = {}
         self.next_request = 0.0
 
     def request(self, metric: str, params: dict) -> dict:
-        sleeping = metric == "sleep"
-        permission = "sleep" if sleeping else "activity"
-        operation = "reconcile" if sleeping else "dailyRollUp"
+        reconcile = metric in ("sleep", "weight")
+        permission = metric if reconcile else "activity"
+        operation = "reconcile" if reconcile else "dailyRollUp"
         url = f"{ROOT}/{metric}/dataPoints:{operation}"
         refreshed = False
         for attempt in range(4):
@@ -41,7 +50,7 @@ class HealthReader:
             time.sleep(max(0, self.next_request - time.monotonic()))
             self.next_request = time.monotonic() + 1
             try:
-                if sleeping:
+                if reconcile:
                     response = self.client.get(url, params=params, headers=headers)
                 else:
                     response = self.client.post(url, json=params, headers=headers)
@@ -62,12 +71,24 @@ class HealthReader:
                 time.sleep(2**attempt + random.random())
         raise HTTPException(503, "Google Health is busy. Retry sync later.")
 
+    def utc_midnight(self, day: date) -> str:
+        local = datetime.combine(day, datetime.min.time(), tzinfo=self.zone)
+        return local.astimezone(UTC).isoformat().replace("+00:00", "Z")
+
     def points(self, metric: str, start: date, end: date) -> Iterator[dict]:
         """Read half-open local dates and exhaust each window before moving forward."""
         while start < end:
             stop = min(end, start + timedelta(days=LIMITS[metric]))
             params: dict = {"dataSourceFamily": FAMILY}
-            if metric == "sleep":
+            if metric == "weight":
+                lower = self.utc_midnight(start)
+                upper = self.utc_midnight(stop)
+                params["filter"] = (
+                    f'weight.sample_time.physical_time >= "{lower}" AND '
+                    f'weight.sample_time.physical_time < "{upper}"'
+                )
+                field = "dataPoints"
+            elif metric == "sleep":
                 params["filter"] = (
                     f'sleep.interval.civil_end_time >= "{start}" AND '
                     f'sleep.interval.civil_end_time < "{stop}"'

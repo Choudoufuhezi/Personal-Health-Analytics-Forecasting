@@ -10,7 +10,7 @@ All four GET endpoints accept optional `dataset` (demo by default, or personal),
 
 | GET under /api/v1/analytics | PostgreSQL view in analytics | Result |
 | --- | --- | --- |
-| /daily | mart_daily_health | A day with body medians, activity, nutrition, energy balance, sleep, flags and contributing revision IDs |
+| /daily | mart_daily_features | Daily health values and provenance plus seven-day averages, counts and previous-day values |
 | /body-trends | mart_body_trends | A day with rolling statistics, counts and exact-lag changes |
 | /weekly | mart_weekly_summary | A Monday-based week with steps total, daily averages and observed day counts |
 | /quality | mart_data_quality | API groups daily presence flags by metric over the selected dates |
@@ -58,12 +58,25 @@ flowchart TD
     IA --> H
     IL --> H
     D --> H
+    H --> F[mart_daily_features]
     H --> T[mart_body_trends]
     H --> W[mart_weekly_summary]
     H --> Q[mart_data_quality]
 ```
 
-The four staging and four intermediate views live in the staging schema. The four mart views live in analytics. Alembic owns physical tables and schemas. The dbt project owns these views and their tests. Committed corrections flow into reads immediately. Build again after changing SQL or before starting a new installation.
+Staging and intermediate views live in the staging schema. The five mart views live in analytics. Alembic owns physical tables and schemas. The dbt project owns these views and their tests. Committed corrections flow into reads immediately. Build again after changing SQL or before starting a new installation.
+
+## Daily features
+
+The daily response adds three fields for each of `intake`, `expenditure`, `balance` (kcal), `steps`, `sleep` (hours) and `active_minutes`.
+
+- `_ma_7d` averages available values from the selected date and the six preceding calendar days. An empty window returns null. An observed zero counts.
+- `_observations_7d` counts observed days in that window, including dates before the requested display range. Balance requires both intake and expenditure on the same day. A single logged meal can count as an intake day even if other meals were omitted.
+- `_lag_1d` gives the previous calendar day's value, including null for a gap.
+
+For example, paired differences of -300 and 0 yield a balance average of -150 kcal/day with two paired days. Unpaired dates may still contribute to the two separate energy averages. A plotted average on a gap day is a summary of earlier observations.
+
+These features reflect the latest revisions. A historical training or evaluation dataset must apply the forecast timestamp cutoff before selecting revisions and calculating windows.
 
 ## Interpretation
 

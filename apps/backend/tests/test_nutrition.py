@@ -119,3 +119,20 @@ async def test_dataset_required(client):
         BASE + "2026-02-08?expected_revision=0", json={"zone": ZONE, "protein_g": 1}
     )
     assert response.status_code == 422
+
+
+async def test_trailing_energy_uses_calendar_days_and_paired_balance(client):
+    await save(client, "2026-02-01", energy_intake_kcal=9000)
+    await save(client, "2026-02-02", energy_intake_kcal=2000, reported_expenditure_kcal=2300)
+    await save(client, "2026-02-04", energy_intake_kcal=0)
+    await save(client, "2026-02-07", reported_expenditure_kcal=2100)
+    await save(client, "2026-02-08", energy_intake_kcal=2200, reported_expenditure_kcal=2200)
+    await save(client, "2026-02-09", energy_intake_kcal=8000)
+
+    # Feb 1 is too old, Feb 9 is in the future. A one-day API range still sees Feb 2.
+    (day,) = await analytics(client, "daily", "2026-02-08", "2026-02-08")
+    assert day["intake_ma_7d"] == 1400 and day["intake_observations_7d"] == 3
+    assert day["expenditure_ma_7d"] == 2200 and day["expenditure_observations_7d"] == 3
+    assert day["balance_ma_7d"] == -150 and day["balance_observations_7d"] == 2
+    assert day["expenditure_lag_1d"] == 2100 and day["intake_lag_1d"] is None
+    assert day["sleep_ma_7d"] is None and day["sleep_observations_7d"] == 0

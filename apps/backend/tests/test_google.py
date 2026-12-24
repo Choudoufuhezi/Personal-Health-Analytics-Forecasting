@@ -83,6 +83,8 @@ async def test_identity_and_partial_health_consent(browser, monkeypatch):
     assert "refresh" not in auth.load(google.settings())
     consent = await start(browser, "connect")
     assert set(consent["scope"].split()) == {"openid", "email", *google.SCOPES.values()}
+    assert google.SCOPES["weight"] == google.HEALTH + "health_metrics_and_measurements.readonly"
+    assert set(google.SCOPES) == {"activity", "sleep", "weight"}
     assert consent["access_type"] == "offline"
     assert await callback(browser, consent["state"]) == "/?google=connected"
     status = await browser.get(BASE + "/status")

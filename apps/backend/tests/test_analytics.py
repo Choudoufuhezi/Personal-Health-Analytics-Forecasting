@@ -135,6 +135,18 @@ async def test_source_priority_zero_and_weekly_counts(client, db):
     assert week["steps_days"] == 1 and week["total_steps"] == 0 and week["avg_sleep_hours"] is None
 
 
+async def test_activity_features_cross_a_missing_day(client, db):
+    first = date(2026, 5, 4)
+    last = first + timedelta(days=2)
+    add_record(db, activity, "activity", first, local_date=first, steps=0, active_seconds=900)
+    add_record(db, activity, "activity", last, local_date=last, steps=4000)
+
+    (row,) = await read(client, "daily", last, last)
+    assert row["steps_ma_7d"] == 2000 and row["steps_observations_7d"] == 2
+    assert row["active_minutes_ma_7d"] == 15 and row["active_minutes_observations_7d"] == 1
+    assert row["steps_lag_1d"] is None
+
+
 async def test_overlapping_sleep_and_unknown_duration(client, db):
     start = datetime(2026, 6, 1, 23, tzinfo=UTC)
     # Two touching sessions, a nested pair, then one session without duration.
@@ -155,6 +167,9 @@ async def test_overlapping_sleep_and_unknown_duration(client, db):
     assert valid["sleep_session_count"] == 2 and not valid["has_overlap"]
     assert overlap["has_overlap"] and overlap["sleep_hours"] is None
     assert incomplete["incomplete_sleep"] and incomplete["sleep_hours"] is None
+    assert incomplete["sleep_observations_7d"] == 1
+    assert incomplete["sleep_ma_7d"] == pytest.approx(valid["sleep_hours"])
+    assert incomplete["sleep_lag_1d"] is None
 
 
 @pytest.mark.parametrize("view", ["daily", "body-trends", "weekly", "quality"])

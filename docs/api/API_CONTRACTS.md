@@ -2,7 +2,7 @@
 
 The [dashboard](../development/DASHBOARD.md) consumes the existing profile and analytics GET routes. Its Compose proxy also serves Google authorization routes. Use the direct API port for writes.
 
-See [analytics API](../analytics/ANALYTICS.md) for four read endpoints with inclusive date filters, source selection and coverage definitions.
+See [analytics API](../analytics/ANALYTICS.md) for four read endpoints with inclusive date filters, source selection and coverage definitions. GET /api/v1/analytics/daily includes [rolling features](../analytics/ANALYTICS.md#daily-features) computed before applying the date range.
 
 The [photo analysis endpoints](MEALS.md#photo-analysis) accept authenticated Personal previews through the dashboard proxy or direct API.
 
@@ -14,15 +14,15 @@ All requests selecting dataset=personal require the local owner session, includi
 
 | Method under /api/v1/google | Purpose |
 | --- | --- |
-| GET /status | Configuration flag, session flag, granted activity and sleep permissions, dashboard URL |
+| GET /status | Configuration flag, session flag, granted activity, sleep and weight permissions, dashboard URL |
 | POST /login | Start OpenID Connect for the configured owner |
 | POST /connect | Request optional read-only Google Health grants for that owner |
 | GET /callback | Consume a single-use authorization response and redirect to the dashboard |
 | POST /logout | End the local session |
-| POST /sync | Import completed activity days and sleep sessions for granted streams into Personal. Requires sign-in and the configured dashboard Origin. No body or dataset parameter is needed. |
+| POST /sync | Import activity, sleep and weight readings through yesterday for granted streams into Personal. Requires sign-in and the configured dashboard Origin. No body or dataset parameter is needed. |
 | POST /disconnect | Revoke the saved Google grant while retaining local history |
 
-The sync response includes through (inclusive date) and streams keyed by activity or sleep. Each stream has start, added, changed and unchanged counts. A 401 or 403 requires checking login or grants. A 409 indicates a conflicting sync or account. A failed upstream read returns 502 or 503 without publishing partial results.
+The sync response includes through (inclusive date) and streams keyed by activity, sleep or weight. Each stream has start, added, changed and unchanged counts. A 401 or 403 requires checking login or grants. A 409 indicates a conflicting sync or account. A failed upstream read returns 502 or 503 without publishing partial results.
 
 Submit login and consent actions as browser forms from the configured dashboard origin. OAuth tokens never appear in JSON responses.
 

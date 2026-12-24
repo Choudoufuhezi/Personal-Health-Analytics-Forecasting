@@ -71,7 +71,7 @@ One immutable accepted revision. Unique `(user_id, source_id, kind, event_key, r
 
 ### app.google_sync_state
 
-One latest successful read per (user_id, source_id, stream). Streams are activity and sleep. The composite foreign key (user_id, source_id, run_id) references raw.ingestion_runs. The account_digest binds the installation to the Google subject using a SHA-256 digest. Treat it as private. The local dates start_date and end_exclusive describe the last requested interval, including empty days. The credential lives separately in the encrypted account volume.
+One latest successful read per (user_id, source_id, stream). Streams are activity, sleep and weight (added in migration 0005). The weight stream publishes body records keyed by Google data point name. The composite foreign key (user_id, source_id, run_id) references raw.ingestion_runs. The account_digest binds the installation to the Google subject using a SHA-256 digest. Treat it as private. The local dates start_date and end_exclusive describe the last requested interval, including empty days. The credential lives separately in the encrypted account volume.
 
 Google raw payloads store the source family and original daily rollups by metric or the complete reconciled sleep point including stages. Corrections retain earlier revisions. Activity is keyed by local date and sleep by dataPointName. An absent aggregate never clears an earlier field. Typed kcal and metres retain two decimals. Original values remain in JSON. For Google records active_seconds counts moderate plus vigorous minutes times 60. Light minutes remain in the payload.
 

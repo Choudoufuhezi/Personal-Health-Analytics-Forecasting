@@ -76,6 +76,12 @@ models:
       - name: weight_kg
         description: Median of measured weights only.
 
+  - name: mart_daily_features
+    description: Current observations with trailing calendar-week means, counts and previous-day values.
+    columns:
+      - name: balance_ma_7d
+        description: Mean signed energy difference on paired dates only.
+
   - name: mart_body_trends
     description: Trailing calendar windows and exact-lag changes per user and day.
     columns:

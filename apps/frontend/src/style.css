@@ -140,6 +140,17 @@ h2 {
   border-radius: 14px;
   border: 1px solid var(--rule);
 }
+.legend button[aria-pressed='true'] {
+  background: var(--tint);
+  color: var(--trend);
+}
+.seg[aria-label='Energy view'] {
+  max-width: 100%;
+}
+.seg[aria-label='Energy view'] button {
+  font-size: 0.82rem;
+  padding: 0 8px;
+}
 .seg button[aria-pressed='true'],
 .primary {
   background: var(--action);

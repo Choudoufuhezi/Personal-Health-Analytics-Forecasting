@@ -1,5 +1,6 @@
 import json
 from datetime import date, timedelta
+from decimal import Decimal
 
 import httpx
 import pytest
@@ -8,6 +9,7 @@ from sqlalchemy import text
 
 from app import google_health
 from app.db import Dataset
+from app.fitbit_records import weight_samples, weight_values
 from app.fitbit_sync import checkpoint, publish, sync_start
 from app.google_health import HealthReader
 from app.measurements.store import MeasurementStore
@@ -124,3 +126,60 @@ def test_replay_and_correction_preserve_other_metrics(db):
 async def test_login_required_for_sync(client):
     response = await client.post("/api/v1/google/sync")
     assert response.status_code in (401, 403)
+
+
+def test_weight_filter_and_pagination(reader):
+    sample = {
+        "dataPointName": "users/me/dataTypes/weight/dataPoints/test",
+        "weight": {
+            "sampleTime": {"physicalTime": "2026-03-09T06:00:00Z"},
+            "weightGrams": 76220,
+            "notes": "private",
+        },
+    }
+
+    def handler(request):
+        assert request.method == "GET" and request.url.path.endswith("/weight/dataPoints:reconcile")
+        params = request.url.params
+        assert params["filter"] == (
+            'weight.sample_time.physical_time >= "2026-03-08T08:00:00Z" AND '
+            'weight.sample_time.physical_time < "2026-03-09T07:00:00Z"'
+        )
+        if "pageToken" not in params:
+            return httpx.Response(200, json={"nextPageToken": "second"})
+        return httpx.Response(200, json={"dataPoints": [sample, sample]})
+
+    api = HealthReader(reader(handler).client, "America/Vancouver")
+    batch = weight_samples(api, date(2026, 3, 8), date(2026, 3, 9))
+    assert set(api.tokens) == {"weight"}
+    assert list(batch.values()) == [{"physicalTime": "2026-03-09T06:00:00Z", "weightGrams": 76220}]
+
+
+@pytest.mark.parametrize("grams", [0, -1, 1_000_001, "NaN"])
+def test_invalid_weight(grams):
+    with pytest.raises(ValueError):
+        weight_values({"physicalTime": "2026-04-06T18:00:00Z", "weightGrams": grams})
+
+
+def test_weight_replay_correction_and_local_deletion(db):
+    store = MeasurementStore(db, Dataset.demo, writing=True)
+    sample = {"physicalTime": "2026-04-06T18:00:00Z", "weightGrams": 76220}
+
+    def send():
+        batch = {"weight": {"sample-a": sample}}
+        return publish(store, "fixture", END, {"weight": DAY}, batch)["streams"]["weight"]
+
+    assert send()["added"] == 1
+    assert send()["unchanged"] == 1
+    assert checkpoint(store, "fixture")["weight"][0] == END
+    current = store.list_current(1, 0)[0]
+    assert current.weight_kg == Decimal("76.220")
+    sample["weightGrams"] = 76100
+    assert send()["changed"] == 1
+    assert store.get(current.id).revision == 2
+    daily = text("select weight_kg from analytics.mart_daily_health where date=:day")
+    assert float(db.scalar(daily, {"day": DAY})) == pytest.approx(76.1)
+    store.revise(current.id, 2, None)
+    assert send()["unchanged"] == 1
+    assert db.scalar(daily, {"day": DAY}) is None
+    db.execute(text("SET CONSTRAINTS ALL IMMEDIATE"))

@@ -16,6 +16,7 @@ HEALTH = "https://www.googleapis.com/auth/googlehealth."
 SCOPES = {
     "activity": HEALTH + "activity_and_fitness.readonly",
     "sleep": HEALTH + "sleep.readonly",
+    "weight": HEALTH + "health_metrics_and_measurements.readonly",
 }
 
 

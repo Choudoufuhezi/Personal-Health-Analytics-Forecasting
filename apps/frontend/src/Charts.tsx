@@ -25,18 +25,24 @@ import {
 import { average, dateLabel, nextWeightReference, number, type Metric, type Row } from './health'
 
 type Rows = { rows: Row[] }
+const energyViews = ['Daily', '7-day average', 'Balance'] as const
+type EnergyView = (typeof energyViews)[number]
 
 function Plot({
   rows,
   mode,
   select,
-  sleepMean,
+  rangeMean,
+  view = 'Daily',
 }: Rows & {
   select?: (i: number) => void
   mode: 'weight' | 'energy' | 'steps' | 'sleep'
-  sleepMean?: number
+  rangeMean?: number
+  view?: EnergyView
 }) {
   const energy = mode === 'energy'
+  const balance = view === 'Balance'
+  const rolling = view === '7-day average'
   const weight = mode === 'weight'
   const last = rows.at(-1)!
   const next = weight ? nextWeightReference(last) : null
@@ -78,13 +84,13 @@ function Plot({
             axisLine={false}
             stroke="var(--secondary)"
             tickCount={5}
-            domain={weight ? ['auto', 'auto'] : [0, 'auto']}
+            domain={weight || balance || (energy && rolling) ? ['auto', 'auto'] : [0, 'auto']}
           />
           <Tooltip
             cursor={
               energy ? { fill: 'var(--tint)' } : { stroke: 'var(--point)', strokeDasharray: '4 4' }
             }
-            filterNull={weight}
+            filterNull={weight || rolling}
             labelFormatter={(value) => dateLabel(String(value), true)}
             contentStyle={{
               background: 'var(--surface)',
@@ -138,7 +144,7 @@ function Plot({
               isAnimationActive={false}
             />
           )}
-          {energy && (
+          {energy && view === 'Daily' && (
             <Bar
               name="Intake (kcal)"
               dataKey="energy_intake_kcal"
@@ -148,13 +154,47 @@ function Plot({
               isAnimationActive={false}
             />
           )}
-          {energy && (
+          {energy && view === 'Daily' && (
             <Bar
               name="Expenditure (kcal)"
               dataKey="energy_expenditure_kcal"
               fill="var(--expenditure)"
               radius={[3, 3, 0, 0]}
               maxBarSize={24}
+              isAnimationActive={false}
+            />
+          )}
+          {energy &&
+            rolling &&
+            ['intake', 'expenditure'].map((metric) => (
+              <Line
+                key={metric}
+                name={metric === 'intake' ? '7-day intake (kcal)' : '7-day expenditure (kcal)'}
+                dataKey={metric + '_ma_7d'}
+                stroke={'var(--' + metric + ')'}
+                strokeWidth={2.5}
+                dot={{ r: rows.length > 45 ? 1 : 2 }}
+                isAnimationActive={false}
+              />
+            ))}
+          {balance && <ReferenceLine y={0} stroke="var(--point)" />}
+          {balance && (
+            <Bar
+              name="Daily balance (kcal)"
+              dataKey="energy_balance_kcal"
+              fill="var(--point)"
+              fillOpacity={0.45}
+              maxBarSize={24}
+              isAnimationActive={false}
+            />
+          )}
+          {(balance || (compact && rolling)) && (
+            <Line
+              dataKey={balance ? 'balance_ma_7d' : mode + '_ma_7d'}
+              name={balance ? '7-day balance (kcal)' : '7-day average'}
+              stroke="var(--ink)"
+              strokeWidth={2.5}
+              dot={{ r: rows.length > 45 ? 1 : 2 }}
               isAnimationActive={false}
             />
           )}
@@ -167,18 +207,17 @@ function Plot({
               maxBarSize={26}
               isAnimationActive={false}
             >
-              {sleepMean !== undefined &&
-                rows.map(({ date, sleep_hours }) => (
-                  <Cell
-                    key={date}
-                    fillOpacity={sleep_hours !== null && sleep_hours < sleepMean ? 0.5 : 1}
-                  />
-                ))}
+              {rangeMean !== undefined &&
+                rows.map((row) => {
+                  const value = row[key]
+                  const belowMean = value !== null && value < rangeMean
+                  return <Cell key={row.date} fillOpacity={belowMean ? 0.5 : 1} />
+                })}
             </Bar>
           )}
-          {sleepMean !== undefined && (
+          {rangeMean !== undefined && (
             <ReferenceLine
-              y={sleepMean}
+              y={rangeMean}
               stroke="var(--ink)"
               strokeDasharray="6 4"
               strokeWidth={1.5}
@@ -314,6 +353,7 @@ function Macros({ rows }: Rows) {
 }
 
 function EnergyPlot({ rows }: Rows) {
+  const [view, setView] = useState<EnergyView>('Daily')
   const [index, setIndex] = useState(rows.length - 1)
   const scroll = useRef<HTMLDivElement>(null)
   const day = rows[index] ?? rows.at(-1)!
@@ -325,43 +365,100 @@ function EnergyPlot({ rows }: Rows) {
     if (center < container.scrollLeft || center > container.scrollLeft + container.clientWidth) {
       container.scrollLeft = center - container.clientWidth / 2
     }
-  }, [index, rows.length])
+  }, [index, rows.length, view])
 
   return (
     <>
-      <div
-        ref={scroll}
-        className="energy-scroll"
-        tabIndex={0}
-        role="region"
-        aria-label="Daily energy chart"
-      >
-        <div style={{ minWidth: 62 + 11 * rows.length }}>
-          <Plot rows={rows} mode="energy" select={setIndex} />
+      <div className="split mt-3">
+        <div className="seg" role="group" aria-label="Energy view">
+          {energyViews.map((name) => (
+            <button key={name} aria-pressed={view === name} onClick={() => setView(name)}>
+              {name}
+            </button>
+          ))}
+        </div>
+        <div className="legend">
+          {view === 'Balance' ? (
+            <>
+              <span>
+                <i className="dot" />
+                Daily net
+              </span>
+              <span>
+                <i className="line" style={{ background: 'var(--ink)' }} />
+                7-day net
+              </span>
+            </>
+          ) : (
+            <>
+              <span>
+                <i className="in" />
+                Intake
+              </span>
+              <span>
+                <i className="out" />
+                Expenditure
+              </span>
+            </>
+          )}
         </div>
       </div>
-      <div className="inspect">
-        <button aria-label="Previous day" disabled={index === 0} onClick={() => setIndex(index - 1)}>
-          <ChevronLeft size={18} />
-        </button>
-        <output>
-          {dateLabel(day.date)} &middot; In {number(day.energy_intake_kcal)} &middot; Out{' '}
-          {number(day.energy_expenditure_kcal)} &middot; Net {number(day.energy_balance_kcal, 0, true)}{' '}
-          kcal
-        </output>
-        <button
-          aria-label="Next day"
-          disabled={index === rows.length - 1}
-          onClick={() => setIndex(index + 1)}
-        >
-          <ChevronRight size={18} />
-        </button>
-      </div>
+      {view === 'Balance' && !rows.some((row) => row.balance_observations_7d > 0) ? (
+        <p className="placeholder">Balance needs intake and expenditure on the same day.</p>
+      ) : (
+        <>
+          <div
+            ref={scroll}
+            className="energy-scroll"
+            tabIndex={0}
+            role="region"
+            aria-label={view + ' energy chart'}
+          >
+            <div style={{ minWidth: view === 'Daily' ? 62 + 11 * rows.length : 0 }}>
+              <Plot rows={rows} mode="energy" view={view} select={setIndex} />
+            </div>
+          </div>
+          <div className="inspect">
+            <button aria-label="Previous day" disabled={index === 0} onClick={() => setIndex(index - 1)}>
+              <ChevronLeft size={18} />
+            </button>
+            <output>
+              {dateLabel(day.date)} &middot;{' '}
+              {view === 'Daily' ? (
+                <>
+                  In {number(day.energy_intake_kcal)} &middot; Out {number(day.energy_expenditure_kcal)}{' '}
+                  &middot; Net {number(day.energy_balance_kcal, 0, true)} kcal
+                </>
+              ) : view === 'Balance' ? (
+                <>
+                  Net {number(day.energy_balance_kcal, 0, true)} &middot; 7-day avg{' '}
+                  {number(day.balance_ma_7d, 0, true)} kcal ({day.balance_observations_7d}/7 paired days)
+                </>
+              ) : (
+                <>
+                  In {number(day.intake_ma_7d)} ({day.intake_observations_7d}/7) &middot; Out{' '}
+                  {number(day.expenditure_ma_7d)} ({day.expenditure_observations_7d}/7) kcal/day
+                </>
+              )}
+            </output>
+            <button
+              aria-label="Next day"
+              disabled={index === rows.length - 1}
+              onClick={() => setIndex(index + 1)}
+            >
+              <ChevronRight size={18} />
+            </button>
+          </div>
+        </>
+      )}
     </>
   )
 }
 
 function Context({ rows, sleep }: Rows & { sleep: boolean }) {
+  const [rolling, setRolling] = useState(false)
+  const last = rows.at(-1)!
+  const metric = sleep ? 'sleep' : 'steps'
   const key: Metric = sleep ? 'sleep_hours' : 'steps'
   const { mean, count } = average(rows, key)
   const active = average(rows, 'active_minutes')
@@ -369,21 +466,22 @@ function Context({ rows, sleep }: Rows & { sleep: boolean }) {
     <section>
       <div className="split">
         <h2>{sleep ? 'Sleep' : 'Physical activity'}</h2>
-        {sleep ? (
-          <div className="legend">
-            {mean !== null && (
-              <span>
-                <svg width="26" height="4" aria-hidden="true">
-                  <path d="M0 2H26" stroke="var(--ink)" strokeDasharray="6 4" strokeWidth={1.5} />
-                </svg>
-                {rows.length}-day average
-              </span>
-            )}
-            <Moon size={20} />
-          </div>
-        ) : (
-          <Footprints size={20} />
-        )}
+        <div className="legend">
+          {mean !== null && (
+            <button aria-pressed={rolling} onClick={() => setRolling(!rolling)}>
+              7-day trend
+            </button>
+          )}
+          {mean !== null && !rolling && (
+            <span>
+              <svg width="26" height="4" aria-hidden="true">
+                <path d="M0 2H26" stroke="var(--ink)" strokeDasharray="6 4" strokeWidth={1.5} />
+              </svg>
+              {rows.length}-day average
+            </span>
+          )}
+          {sleep ? <Moon size={20} /> : <Footprints size={20} />}
+        </div>
       </div>
       <div className="headline">
         <strong>{number(mean, sleep ? 1 : 0)}</strong> {sleep ? 'hours' : 'steps'} / day
@@ -392,8 +490,20 @@ function Context({ rows, sleep }: Rows & { sleep: boolean }) {
         {count}/{rows.length} days recorded
         {!sleep && active.count > 0 && ' · ' + number(active.mean) + ' active min/day'}
       </p>
+      {rolling && (
+        <p>
+          7 days through {dateLabel(last.date)} &middot;{' '}
+          {number(sleep ? last.sleep_ma_7d : last.steps_ma_7d, sleep ? 1 : 0)} {sleep ? 'h' : 'steps'}
+          /day ({sleep ? last.sleep_observations_7d : last.steps_observations_7d}/7)
+        </p>
+      )}
       {mean !== null && (
-        <Plot rows={rows} mode={sleep ? 'sleep' : 'steps'} sleepMean={sleep ? mean : undefined} />
+        <Plot
+          rows={rows}
+          mode={metric}
+          view={rolling ? '7-day average' : 'Daily'}
+          rangeMean={rolling ? undefined : mean}
+        />
       )}
     </section>
   )
@@ -416,16 +526,6 @@ export default function Charts({ rows, hidden }: Rows & { hidden: boolean }) {
           <div className="split">
             <h2>Energy comparison</h2>
             <small>kcal</small>
-          </div>
-          <div className="legend mt-4">
-            <span>
-              <i className="in" />
-              Intake
-            </span>
-            <span>
-              <i className="out" />
-              Expenditure
-            </span>
           </div>
           {rows.some(
             (row) => row.energy_intake_kcal !== null || row.energy_expenditure_kcal !== null,

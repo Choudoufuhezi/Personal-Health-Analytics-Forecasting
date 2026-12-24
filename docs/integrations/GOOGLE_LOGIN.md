@@ -1,6 +1,6 @@
 # Google sign-in and Fitbit authorization
 
-Trajectory has one local owner. Google OpenID Connect verifies the owner before the API serves Personal records. A second, optional consent step authorizes read-only activity and sleep through Google Health. Both steps use one Google Web client. After consent, use [Sync Fitbit](GOOGLE_HEALTH.md) to import on demand. There are no app passwords, registration or background jobs.
+Trajectory has one local owner. Google OpenID Connect verifies the owner before the API serves Personal records. A second, optional consent step authorizes read-only activity, sleep and weight through Google Health. Both steps use one Google Web client. After consent, use [Sync Fitbit](GOOGLE_HEALTH.md) to import on demand. There are no app passwords, registration or background jobs.
 
 ## Configure once
 
@@ -23,12 +23,13 @@ docker compose up -d --build --wait
 ```
 
 5. Open [Trajectory](http://127.0.0.1:5173) and switch Demo to **Personal**. Choose **Sign in with Google**. Verify the owner email matches the Google account's primary email. First login pins the verified Google subject to this local installation. A different account cannot take over the existing profile.
-6. Choose **Connect Fitbit** to request offline access. Check which permissions appear after the redirect. If only one is granted, use **Review permissions** to request the other. No reading is imported by signing in or connecting.
+6. Choose **Connect Fitbit** to request offline access. Check which permissions appear after the redirect. Existing connections can use **Review permissions** to add weight. Keep activity and sleep checked if you want to sync all three. No reading is imported by signing in or connecting.
 
 | Capability | Requested scope |
 | --- | --- |
 | Activity | https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly |
 | Sleep | https://www.googleapis.com/auth/googlehealth.sleep.readonly |
+| Weight | https://www.googleapis.com/auth/googlehealth.health_metrics_and_measurements.readonly |
 
 ## Session and storage
 

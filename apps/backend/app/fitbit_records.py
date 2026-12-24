@@ -71,6 +71,41 @@ def instant(value: str) -> datetime:
     return timestamp.astimezone(UTC)
 
 
+def weight_samples(reader: HealthReader, start: date, end: date) -> dict[str, dict]:
+    samples: dict[str, dict] = {}
+    for point in reader.points("weight", start, end):
+        key = point["dataPointName"]
+        weight = point["weight"]
+        timestamp = weight["sampleTime"]["physicalTime"]
+        day = instant(timestamp).astimezone(reader.zone).date()
+        if not start <= day < end:
+            raise ValueError("Weight outside request")
+        # Do not retain free-text notes or device metadata.
+        sample = {"physicalTime": timestamp, "weightGrams": weight["weightGrams"]}
+        if (
+            not isinstance(key, str)
+            or not key.strip()
+            or (key in samples and samples[key] != sample)
+        ):
+            raise ValueError("Missing or conflicting weight identity")
+        samples[key] = sample
+    return samples
+
+
+def weight_values(sample: dict) -> dict:
+    grams = Decimal(str(sample["weightGrams"]))
+    if not grams.is_finite() or not 0 < grams <= 1_000_000:
+        raise ValueError("Invalid weight")
+    kg = (grams / 1000).quantize(Decimal("0.001"))
+    if kg == 0:
+        raise ValueError("Weight below storage precision")
+    return {
+        "measured_at": instant(sample["physicalTime"]),
+        "weight_kg": kg,
+        "methods": {"weight_kg": "measured"},
+    }
+
+
 def sleep_values(point: dict) -> dict:
     sleep = point["sleep"]
     interval = sleep["interval"]

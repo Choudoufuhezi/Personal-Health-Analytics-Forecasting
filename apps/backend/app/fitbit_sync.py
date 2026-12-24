@@ -11,10 +11,17 @@ from sqlalchemy import select, text
 
 from app import google_auth
 from app.db import Dataset, engine
-from app.fitbit_records import activity_days, activity_values, sleep_sessions, sleep_values
+from app.fitbit_records import (
+    activity_days,
+    activity_values,
+    sleep_sessions,
+    sleep_values,
+    weight_samples,
+    weight_values,
+)
 from app.google_health import FAMILY, HealthReader
 from app.measurements.store import MeasurementStore
-from app.schema_v1 import activity, records, sleep
+from app.schema_v1 import activity, body, records, sleep
 
 router = APIRouter(prefix="/api/v1/google", tags=["Google"])
 SOURCE = "google-health:all-sources"
@@ -46,13 +53,14 @@ def publish(store: MeasurementStore, digest: str, end: date, starts: dict, batch
     run = store.start_run(source, f"google:{uuid4()}")
     report: dict = {"through": end - timedelta(days=1), "streams": {}}
     for kind, items in batches.items():
+        record_kind = "body" if kind == "weight" else kind
         added = changed = unchanged = 0
         query = (
             select(records.c.event_key, records.c.revision, records.c.payload, records.c.zone)
             .where(
                 records.c.user_id == store.owner,
                 records.c.source_id == source,
-                records.c.kind == kind,
+                records.c.kind == record_kind,
                 records.c.event_key.in_(items.keys()),
             )
             .distinct(records.c.event_key)
@@ -61,8 +69,8 @@ def publish(store: MeasurementStore, digest: str, end: date, starts: dict, batch
         previous = {row.event_key: row for row in store.conn.execute(query)}
         for key, incoming in items.items():
             old = previous.get(key)
-            if old and old.payload is None:
-                # A missing provider row must never restore a local deletion.
+            # Preserve local deletions and explicit edits made via the body API.
+            if old and (old.payload is None or (kind == "weight" and "raw" not in old.payload)):
                 unchanged += 1
                 continue
             if kind == "activity":
@@ -72,10 +80,16 @@ def publish(store: MeasurementStore, digest: str, end: date, starts: dict, batch
                 if len(values) == 1:
                     continue
                 table = activity
-            else:
+            elif kind == "weight":
+                parts = incoming
+                values = weight_values(parts)
+                table = body
+            elif kind == "sleep":
                 parts = incoming
                 values = sleep_values(parts)
                 table = sleep
+            else:
+                raise ValueError("Unsupported stream")
             payload = {"family": FAMILY, "raw": parts}
             if old and old.payload == payload:
                 unchanged += 1
@@ -87,7 +101,7 @@ def publish(store: MeasurementStore, digest: str, end: date, starts: dict, batch
                     user_id=store.owner,
                     source_id=source,
                     run_id=run,
-                    kind=kind,
+                    kind=record_kind,
                     event_key=key,
                     revision=old.revision + 1 if old else 1,
                     zone=old.zone if old else store.profile.timezone,
@@ -128,7 +142,9 @@ def publish(store: MeasurementStore, digest: str, end: date, starts: dict, batch
     return report
 
 
-def sync(*, backfill: bool = False, request: Request | None = None) -> dict:
+def sync(
+    *, backfill: bool = False, weight_only: bool = False, request: Request | None = None
+) -> dict:
     config = google_auth.google.settings()
     account = google_auth.load(config)
     if not account.get("permissions"):
@@ -140,7 +156,11 @@ def sync(*, backfill: bool = False, request: Request | None = None) -> dict:
         zone = store.profile.timezone
         before = checkpoint(store, digest)
     end = datetime.now(ZoneInfo(zone)).date()
-    readers = {"activity": activity_days, "sleep": sleep_sessions}
+    readers = {"activity": activity_days, "sleep": sleep_sessions, "weight": weight_samples}
+    if weight_only:
+        if "weight" not in account["permissions"]:
+            raise HTTPException(403, "Connect Google Health weight first")
+        readers = {"weight": weight_samples}
     starts = {
         kind: sync_start(end, before[kind][0] if kind in before else None, backfill)
         for kind in readers
@@ -148,7 +168,7 @@ def sync(*, backfill: bool = False, request: Request | None = None) -> dict:
     }
     try:
         with httpx.Client(timeout=20) as client:
-            reader = HealthReader(client)
+            reader = HealthReader(client, zone)
             batches = {kind: readers[kind](reader, start, end) for kind, start in starts.items()}
         with db.begin() as conn:
             store = MeasurementStore(conn, Dataset.personal, writing=True)
@@ -181,7 +201,9 @@ if __name__ == "__main__":
         description="Local operator sync for the pinned Personal account"
     )
     parser.add_argument("--backfill", action="store_true", help="Read 90 completed days")
+    parser.add_argument("--weight-only", action="store_true", help="Only read weight samples")
+    args = parser.parse_args()
     try:
-        print(sync(backfill=parser.parse_args().backfill))
+        print(sync(backfill=args.backfill, weight_only=args.weight_only))
     except HTTPException as error:
         raise SystemExit(error.detail) from None

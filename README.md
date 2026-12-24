@@ -40,7 +40,7 @@ I hope that what begins as an attempt to understand and address my own struggles
 
 I am designing Trajectory as a local-first web app for exploring personal health trends, saving forecasts, and comparing them with later measurements.
 
-**Project status** - v0.0.4 adds a [read-only React dashboard](docs/development/DASHBOARD.md) for weight, nutrition, energy balance, physical activity, sleep and data coverage. The dashboard reads FastAPI and dbt views over separate demo and personal PostgreSQL databases. Manual measurements, body CSV imports and [daily nutrition](docs/api/NUTRITION.md) are available through the API. [Google sign-in](docs/integrations/GOOGLE_LOGIN.md) protects Personal records. After Google Health consent, use **Sync Fitbit** in Personal to import daily activity and sleep. Forecasting remains planned.
+**Project status** - v0.0.4 adds a [read-only React dashboard](docs/development/DASHBOARD.md) for weight, nutrition, energy balance, physical activity, sleep and data coverage. The dashboard reads FastAPI and dbt views over separate demo and personal PostgreSQL databases. Manual measurements, body CSV imports and [daily nutrition](docs/api/NUTRITION.md) are available through the API. [Google sign-in](docs/integrations/GOOGLE_LOGIN.md) protects Personal records. After Google Health consent, use **Sync Fitbit** in Personal to import daily activity, sleep and weight readings. Forecasting remains planned.
 
 ### Run the backend
 

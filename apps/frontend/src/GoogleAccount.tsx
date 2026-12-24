@@ -29,6 +29,12 @@ function Action({ name, children }: { name: string; children: ReactNode }) {
   )
 }
 
+const streamLabels: Record<string, string> = {
+  activity: 'Activity days',
+  sleep: 'Sleep sessions',
+  weight: 'Weight readings',
+}
+
 interface StreamResult {
   start: string
   added: number
@@ -136,9 +142,12 @@ export function GoogleAccount({ children }: { children: ReactNode }) {
             <h2>Google Health · Fitbit</h2>
             <p>
               {permissions.length
-                ? 'Read access granted for ' + permissions.join(' and ')
-                : 'Optional read access for activity and sleep'}
+                ? 'Read access granted for ' + permissions.join(', ')
+                : 'Optional read access for activity, sleep and weight'}
             </p>
+            {!permissions.includes('weight') && (
+              <p>To sync weight, allow health metrics and measurements. Only weight is read from that group.</p>
+            )}
             {permissions.length > 0 && (
               <p>Sync completed days through yesterday, including the last 7 days.</p>
             )}
@@ -154,7 +163,7 @@ export function GoogleAccount({ children }: { children: ReactNode }) {
                 {sync.isPending ? 'Syncing...' : 'Sync Fitbit'}
               </button>
             )}
-            {permissions.length < 2 && (
+            {Object.keys(streamLabels).some((stream) => !permissions.includes(stream)) && (
               <Action name="connect">
                 {permissions.length ? 'Review permissions' : 'Connect Fitbit'}
               </Action>
@@ -170,7 +179,7 @@ export function GoogleAccount({ children }: { children: ReactNode }) {
           {sync.data &&
             Object.entries(sync.data.streams).map(([stream, counts]) => (
               <p key={stream}>
-                {stream === 'activity' ? 'Activity days' : 'Sleep sessions'} ({counts.start} to{' '}
+                {streamLabels[stream] ?? stream} ({counts.start} to{' '}
                 {sync.data.through}): {counts.added} new, {counts.changed} updated, {counts.unchanged}{' '}
                 unchanged
               </p>

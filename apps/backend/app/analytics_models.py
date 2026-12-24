@@ -52,6 +52,25 @@ class DailyHealth(BaseModel):
     missing_activity: bool
     missing_sleep: bool
 
+    intake_ma_7d: float | None
+    intake_observations_7d: int
+    intake_lag_1d: float | None
+    expenditure_ma_7d: float | None
+    expenditure_observations_7d: int
+    expenditure_lag_1d: float | None
+    balance_ma_7d: float | None
+    balance_observations_7d: int
+    balance_lag_1d: float | None
+    steps_ma_7d: float | None
+    steps_observations_7d: int
+    steps_lag_1d: float | None
+    sleep_ma_7d: float | None
+    sleep_observations_7d: int
+    sleep_lag_1d: float | None
+    active_minutes_ma_7d: float | None
+    active_minutes_observations_7d: int
+    active_minutes_lag_1d: float | None
+
 
 class BodyTrend(BaseModel):
     date: date
