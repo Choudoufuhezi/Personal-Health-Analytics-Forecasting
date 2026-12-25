@@ -113,13 +113,13 @@ function Readiness({ rows, dataset }: { rows: Row[]; dataset: Dataset }) {
         Provisional sample requirements for this range. Meeting a minimum does not establish forecast
         accuracy.
       </p>
-      {checks.map(({ model, basis, count, minimum, met }) => (
+      {checks.map(({ model, basis, count, minimum, met, stale }) => (
         <div key={model} className="model-check">
           <div className="split">
             <b>{model}</b>
             <span className={met ? 'minimum-met' : 'minimum-short'}>
               {met ? <CheckCircle2 size={15} /> : <CircleDashed size={15} />}
-              {met ? 'Minimum met' : days(minimum - count) + ' short'}
+              {met ? 'Minimum met' : stale && count >= minimum ? 'Needs recent weight' : days(minimum - count) + ' short'}
             </span>
           </div>
           <small>

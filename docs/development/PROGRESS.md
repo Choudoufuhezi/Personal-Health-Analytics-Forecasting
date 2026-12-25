@@ -1,5 +1,11 @@
 # Development progress
 
+## Milestones 2.3.3, 2.3.4 and 2.4 - Baselines and walk-forward evaluation
+
+[Walk-forward results](../analytics/BACKTESTING.md) cover 365 synthetic origins. The internal runner scores exact measured targets, reports individual and shared sample sizes, and supports revision-aware replay. No personal forecasts or model selection are enabled. Regression, persistence and HTTP predictions remain pending.
+
+Both isolated dbt targets, 165 backend tests, Ruff, mypy and the dashboard test and build stages passed. The synthetic CLI ran separately from the database replay tests.
+
 ## Milestone 2.3.2 - Naive weight forecast
 
 [The persistence baseline](../analytics/FORECASTING.md#naive-forecast) repeats the latest measured daily median across requested horizons when it falls within seven completed local days. Coverage uses the final seven days of the selected range for its provisional check. Forecast persistence, HTTP predictions and evaluation are pending.

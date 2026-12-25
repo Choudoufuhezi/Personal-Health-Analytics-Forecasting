@@ -42,6 +42,11 @@ describe('weight data checks', () => {
     expect(assessWeight([day, ...Array(6).fill(gap)]).checks[0].met).toBe(true)
     expect(assessWeight([day, ...Array(7).fill(gap)]).checks[0].met).toBe(false)
   })
+  it('requires a recent reading for exponential smoothing', () => {
+    const rows = [...Array(14).fill(day), ...Array(7).fill({ ...day, weight_kg: null })]
+    expect(assessWeight(rows).checks[2].met).toBe(false)
+    expect(assessWeight(rows.slice(0, -1)).checks[2].met).toBe(true)
+  })
   it('positions gaps by calendar day across leap day and DST', () => {
     expect(dayOffset('2024-02-28', '2024-03-11')).toBe(12)
   })

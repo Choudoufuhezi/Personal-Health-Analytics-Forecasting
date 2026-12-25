@@ -27,7 +27,7 @@ The Coverage page checks the current selection for measured weight and other inp
 | --- | --- |
 | Naive forecast | At least one measured weight in the final seven days of the selected range |
 | Seven-day moving average | Measured weight on each of the last seven days in the selection |
-| Exponential smoothing | 14 measured weight days |
+| Exponential smoothing | 14 measured weight days with at least one in the final seven days |
 | Multivariate regression | 60 days with measured weight, intake, expenditure, steps and sleep together |
 
 The seven-day check is stricter than the descriptive rolling average on Overview, which can use incomplete windows. Same-day counts show how many dates have weight and both energy values, then how many also have steps and sleep. Each date counts once. Intake requires a daily calorie total or a reviewed meal day. In Personal, use Overview > Meals > Review day to mark the day complete or reopen it. [Optional estimates](../analytics/IMPUTATION.md) appear as a separate candidate count. Widen a short selection to check longer histories. Hiding weight removes weight coverage, overlap counts and forecast checks from this view.

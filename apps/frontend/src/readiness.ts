@@ -24,8 +24,9 @@ export function assessWeight(rows: Inputs[]) {
     },
     {
       model: 'Exponential smoothing',
-      basis: 'Days with measured weight',
+      basis: 'Measured days, including one in the final 7 days',
       count: weights.length,
+      stale: recent.length === 0,
       minimum: 14,
     },
     {
@@ -38,7 +39,7 @@ export function assessWeight(rows: Inputs[]) {
   return {
     pairedDays: paired.length,
     completeDays: complete.length,
-    checks: checks.map((check) => ({ ...check, met: check.count >= check.minimum })),
+    checks: checks.map((check) => ({ ...check, met: !check.stale && check.count >= check.minimum })),
   }
 }
 

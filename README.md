@@ -83,6 +83,8 @@ The first milestone is a single-user dashboard that runs on a personal computer.
 
 ## How forecasts will be evaluated
 
+[Run the walk-forward demo](docs/analytics/BACKTESTING.md) to compare persistence, seven-day moving average and simple exponential smoothing on the fictional calendar.
+
 1. **Start with simple baselines.** Compare the last observed value, rolling averages, and exponential smoothing. Adopt more complex models only when they improve performance on unseen observations.
 2. **Test in chronological order.** Move the forecast date forward through historical data. At each date, use only information available at that time.
 3. **Preserve each prediction.** Save the model version, data cutoff, assumptions, and predicted values so later model updates cannot rewrite earlier results.
