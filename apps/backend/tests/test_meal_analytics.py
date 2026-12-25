@@ -105,3 +105,40 @@ async def test_whole_day_precedence_and_expenditure_fallback(client):
     assert (await client.delete(REPORT, params=params)).status_code == 204
     (day,) = await analytics(client)
     assert day["energy_intake_kcal"] == 120 and day["energy_balance_kcal"] is None
+
+
+async def test_reviewed_intake_and_forecast_cutoff(client, db):
+    from datetime import timedelta
+
+    from sqlalchemy import text
+
+    url = REPORT + "/review?dataset=demo"
+    await log(client, portion(energy_kcal_100g=240))
+    (day,) = await analytics(client, "forecast-features")
+    assert day["nutrition_logging_status"] == "partial"
+    assert day["signals"]["intake"]["value"] is None
+    snapshot = (await client.get(url)).json()
+    assert snapshot["kcal"] == 120
+    snapshot["complete"] = True
+    saved = await client.put(url, json=snapshot)
+    assert saved.status_code == 200, saved.text
+    assert (await analytics(client))[0]["nutrition_logging_status"] == "complete"
+    (day,) = await analytics(client, "forecast-features")
+    assert day["signals"]["intake"]["value"] == 120
+    instant = db.scalar(text("select max(created_at) from app.meal_day_reviews"))
+    result = await client.get(
+        "/api/v1/analytics/forecast-features",
+        params={
+            "start": MONDAY,
+            "end": MONDAY,
+            "cutoff_at": (instant - timedelta(microseconds=1)).isoformat(),
+        },
+    )
+    assert result.json()[0]["nutrition_logging_status"] == "partial"
+    assert (await client.put(url, json=snapshot)).status_code == 409
+    reopen = await client.put(url, json={**saved.json(), "complete": False})
+    assert not reopen.json()["complete"]
+    current = (await client.put(url, json={**reopen.json(), "complete": True})).json()
+    await log(client, portion(energy_kcal_100g=50))
+    assert (await analytics(client))[0]["nutrition_logging_status"] == "partial"
+    assert (await client.put(url, json=current)).status_code == 409

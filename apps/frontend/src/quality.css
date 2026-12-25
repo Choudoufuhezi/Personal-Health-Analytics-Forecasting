@@ -1,0 +1,152 @@
+.coverage-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(360px, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.coverage-layout aside {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+.observed-key {
+  background: var(--trend);
+}
+.gap-key {
+  background: var(--rule);
+}
+.coverage-axis,
+.quality-meta,
+.quality-count {
+  color: var(--secondary);
+  font-size: 0.8125rem;
+}
+.coverage-axis {
+  margin-top: 20px;
+  padding-bottom: 6px;
+}
+.quality {
+  border-top: 1px solid var(--rule);
+}
+.quality summary {
+  display: grid;
+  grid-template-columns: 1fr auto 60px 16px;
+  align-items: center;
+  gap: 7px 12px;
+  padding: 14px 0;
+  cursor: pointer;
+  border-radius: 4px;
+}
+.quality summary:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+.quality summary::-webkit-details-marker {
+  display: none;
+}
+.quality summary:hover .quality-name {
+  color: var(--trend);
+}
+.quality summary b {
+  text-align: right;
+  font-size: 0.9375rem;
+}
+.quality-name {
+  font-weight: 600;
+}
+.quality[open] summary > svg:first-of-type {
+  transform: rotate(180deg);
+}
+.interval-bar,
+.quality-meta {
+  grid-column: 1/-1;
+}
+.interval-bar {
+  width: 100%;
+  height: 12px;
+  border-radius: 3px;
+}
+.quality-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px 8px;
+  flex-wrap: wrap;
+}
+.gap-list {
+  margin-bottom: 14px;
+  background: var(--canvas);
+  border-radius: 10px;
+  padding: 12px;
+  font-size: 0.875rem;
+}
+.gap-list ul {
+  max-height: 220px;
+  overflow: auto;
+  margin-top: 4px;
+}
+.gap-list li {
+  padding: 5px 0;
+  color: var(--secondary);
+}
+.model-check {
+  border-bottom: 1px solid var(--rule);
+  padding: 16px 0;
+}
+.model-check small {
+  margin-top: 5px;
+}
+.model-check .split span {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.minimum-met {
+  color: var(--trend);
+}
+.minimum-short {
+  color: var(--secondary);
+}
+.readiness h3 {
+  font-weight: 650;
+  margin-top: 20px;
+}
+.readiness > .split {
+  font-size: 0.875rem;
+  margin-top: 10px;
+  flex-wrap: nowrap;
+}
+.coverage-notes ul {
+  padding-left: 18px;
+  list-style: disc;
+  font-size: 0.875rem;
+  color: var(--secondary);
+}
+.coverage-notes li {
+  margin-top: 10px;
+}
+@media (max-width: 920px) {
+  .coverage-layout {
+    grid-template-columns: 1fr;
+  }
+  .coverage-layout aside {
+    grid-row: 1;
+    grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+    align-items: start;
+  }
+}
+@media (max-width: 520px) {
+  .quality summary {
+    grid-template-columns: 1fr auto 50px 16px;
+    gap: 6px;
+  }
+  .quality-name,
+  .quality summary b {
+    font-size: 0.875rem;
+  }
+  .quality-count,
+  .quality-meta {
+    font-size: 0.75rem;
+  }
+}

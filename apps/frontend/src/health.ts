@@ -24,12 +24,17 @@ interface Trend {
 type Feature = 'intake' | 'expenditure' | 'balance' | 'steps' | 'sleep' | 'active_minutes'
 type DailyFeatures = Record<`${Feature}_ma_7d`, Reading> & Record<`${Feature}_observations_7d`, number>
 
-export type Row = Day & Omit<Trend, 'date'> & DailyFeatures
+export type Row = { nutrition_logging_status: import('./readiness').LoggingStatus } & Day & Omit<Trend, 'date'> & DailyFeatures
 export type Metric = Exclude<keyof Day, 'date'>
 export interface Coverage {
   metric: string
   observed_days: number
   expected_days: number
+  missing_days: number
+  coverage_pct: number
+  last_observed: string | null
+  longest_gap_days: number
+  gaps: { start: string; end: string; days: number }[]
 }
 
 export async function read<T>(path: string, dataset: Dataset, signal: AbortSignal, range = {}) {
@@ -56,7 +61,7 @@ export async function overview(
 ) {
   const range = { start, end }
   const [days, trends, coverage] = await Promise.all([
-    read<(Day & DailyFeatures)[]>('analytics/daily', dataset, signal, range),
+    read<(Pick<Row, 'nutrition_logging_status'> & Day & DailyFeatures)[]>('analytics/daily', dataset, signal, range),
     hidden ? [] : read<Trend[]>('analytics/body-trends', dataset, signal, range),
     read<Coverage[]>('analytics/quality', dataset, signal, range),
   ])

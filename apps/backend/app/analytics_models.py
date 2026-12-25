@@ -32,6 +32,7 @@ class DailyHealth(BaseModel):
     expenditure_origin: str | None
     nutrition_record_id: UUID | None
     nutrition_source: str | None
+    nutrition_logging_status: str
     meal_record_ids: list[UUID] | None
     energy_intake_kcal: float | None
     protein_g: float | None
@@ -116,6 +117,12 @@ class WeeklySummary(BaseModel):
     balance_days: int
 
 
+class MissingInterval(BaseModel):
+    start: date
+    end: date
+    days: int
+
+
 class Coverage(BaseModel):
     metric: str
     expected_days: int
@@ -123,3 +130,5 @@ class Coverage(BaseModel):
     missing_days: int
     coverage_pct: float
     last_observed: date | None
+    longest_gap_days: int
+    gaps: list[MissingInterval]

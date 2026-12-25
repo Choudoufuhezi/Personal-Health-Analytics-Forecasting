@@ -217,3 +217,7 @@ One scoring snapshot per point and actual-data cutoff. Unique `(user_id, point_i
 | actual_kg | numeric(9,4)? | Positive daily median, null if missing or later withdrawn |
 
 Validate run status, inputs, target dates and scoring cutoffs in the same service transaction as the writes. Derive errors from the frozen prediction and actual. The latest null snapshot removes a point from current metrics without erasing earlier scores.
+
+## app.meal_day_reviews
+
+Migration 0006. Each review records an identity id, user_id (app.users), local_date, meal_ids (ordered UUIDs of current meal revisions), complete and created_at. The latest visible review for an owner and day applies only to the same set of meal IDs. [Logging rules](../analytics/IMPUTATION.md#meal-completeness).

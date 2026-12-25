@@ -57,6 +57,31 @@ async def test_calendar_and_pre_filter_windows(client):
     assert weight["coverage_pct"] == 37.5 and weight["missing_days"] == 5
 
 
+async def test_missing_runs_respect_selected_dates_and_zero(client, db):
+    for n in [1, 4, 6, 10]:
+        day = date(2026, 7, n)
+        add_record(db, activity, "activity", day, local_date=day, steps=0)
+
+    quality = await read(client, "quality", "2026-07-03", "2026-07-09")
+    rows = {row["metric"]: row for row in quality}
+    steps = rows["steps"]
+    assert steps["observed_days"] == 2 and steps["expected_days"] == 7
+    assert steps["last_observed"] == "2026-07-06"
+    assert steps["longest_gap_days"] == 3
+    assert steps["gaps"] == [
+        {"start": "2026-07-03", "end": "2026-07-03", "days": 1},
+        {"start": "2026-07-05", "end": "2026-07-05", "days": 1},
+        {"start": "2026-07-07", "end": "2026-07-09", "days": 3},
+    ]
+    assert rows["sleep"]["last_observed"] is None
+    assert rows["sleep"]["longest_gap_days"] == 7
+    assert len(rows["sleep"]["gaps"]) == 1
+    single = await read(client, "quality", "2026-07-04", "2026-07-04")
+    complete = next(row for row in single if row["metric"] == "steps")
+    assert complete["longest_gap_days"] == 0 and complete["gaps"] == []
+    assert await read(client, "quality", "2026-07-11", "2026-07-12") == []
+
+
 async def test_correction_changes_date_then_deletion_hides_all_versions(client):
     measurement_id = await weigh(client, "2026-03-01", 80)
     path = f"{BODY}/{measurement_id}?dataset=demo&expected_revision="
@@ -176,3 +201,12 @@ async def test_overlapping_sleep_and_unknown_duration(client, db):
 async def test_invalid_range_and_dataset(client, view):
     assert (await client.get(f"{BASE}/{view}?start=2026-03-02&end=2026-03-01")).status_code == 422
     assert (await client.get(f"{BASE}/{view}?dataset=unknown")).status_code == 422
+
+
+async def test_snapshot_precedes_source_revisions(client):
+    path = BASE + "/forecast-features"
+    cutoff = {"cutoff_at": "1900-01-01T00:00:00Z"}
+    assert (await client.get(path, params=cutoff)).status_code == 422
+    assert (await client.get(path, params={**cutoff, "end": "2025-12-31"})).json() == []
+    assert (await client.get(path, params={"end": "2025-01-01"})).json()
+    assert (await client.get(path, params={"dataset": "personal"})).status_code == 401

@@ -4,6 +4,8 @@ The [dashboard](../development/DASHBOARD.md) consumes the existing profile and a
 
 See [analytics API](../analytics/ANALYTICS.md) for four read endpoints with inclusive date filters, source selection and coverage definitions. GET /api/v1/analytics/daily includes [rolling features](../analytics/ANALYTICS.md#daily-features) computed before applying the date range.
 
+GET /api/v1/analytics/quality includes [missing intervals](../analytics/ANALYTICS.md#coverage-and-missing-intervals), their longest duration and the last observation within the selected range.
+
 The [photo analysis endpoints](MEALS.md#photo-analysis) accept authenticated Personal previews through the dashboard proxy or direct API.
 
 See [confirmed meals](MEALS.md) for per-meal reads, edits and deletion with revision checks.
@@ -53,3 +55,7 @@ The result includes the dataset and represents a decimal height as a JSON string
 See [daily nutrition](NUTRITION.md) for GET, PUT and DELETE on /api/v1/nutrition/{day}, including whole-day intake, macronutrients and optional total expenditure.
 
 See [body measurements and CSV](BODY_MEASUREMENTS.md) for the seven additional operations, request examples, idempotent retries and revision checks. External integrations remain planned.
+
+## Missing data and daily reviews
+
+See [the feature and review contracts](../analytics/IMPUTATION.md) for GET /api/v1/analytics/forecast-features and GET or PUT /api/v1/nutrition/{day}/review. The daily response includes nutrition_logging_status.

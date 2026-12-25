@@ -12,7 +12,8 @@ import {
 } from 'lucide-react'
 import { dateLabel, history, overview, shift, type Dataset } from './health'
 import { GoogleAccount, result } from './GoogleAccount'
-import { DailyLog, Quality } from './Tables'
+import { DailyLog } from './Tables'
+import { Quality } from './Quality'
 import './style.css'
 import { MealLogger } from './MealLogger'
 
@@ -180,7 +181,7 @@ function Dashboard({ dataset, tab }: { dataset: Dataset; tab: Tab }) {
             </Suspense>
           )}
           {tab === 'Daily log' && <DailyLog rows={rows} hidden={hidden} />}
-          {tab === 'Coverage' && <Quality coverage={result.data.coverage} />}
+          {tab === 'Coverage' && <Quality dataset={dataset} coverage={result.data.coverage} rows={rows} hidden={hidden} />}
         </>
       )}
     </>

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Camera, CheckCircle2, ChevronDown, ImagePlus, Plus, Utensils, X } from 'lucide-react'
 import { dateLabel, number, read } from './health'
+import { MealDayReview } from './MealDayReview'
 import { FoodReview, type FoodRow } from './FoodReview'
 import {
   amount,
@@ -427,6 +428,9 @@ export function MealLogger() {
             </div>
           ))}
         </details>
+      )}
+      {recent.data?.[0] && (
+        <MealDayReview key={receipt?.id ?? 'recent'} initial={receipt?.local_date ?? recent.data[0].local_date} />
       )}
       <p>Charts sum logged meals. Whole-day totals override individual nutrients. A logged day may be incomplete.</p>
       {open && (

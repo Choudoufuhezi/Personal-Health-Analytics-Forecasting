@@ -298,8 +298,7 @@ i {
 .symbol {
   background: color-mix(in srgb, currentColor 10%, var(--surface));
 }
-.macro,
-.quality {
+.macro {
   margin-top: 20px;
 }
 .track {

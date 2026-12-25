@@ -40,7 +40,7 @@ I hope that what begins as an attempt to understand and address my own struggles
 
 I am designing Trajectory as a local-first web app for exploring personal health trends, saving forecasts, and comparing them with later measurements.
 
-**Project status** - v0.0.4 adds a [read-only React dashboard](docs/development/DASHBOARD.md) for weight, nutrition, energy balance, physical activity, sleep and data coverage. The dashboard reads FastAPI and dbt views over separate demo and personal PostgreSQL databases. Manual measurements, body CSV imports and [daily nutrition](docs/api/NUTRITION.md) are available through the API. [Google sign-in](docs/integrations/GOOGLE_LOGIN.md) protects Personal records. After Google Health consent, use **Sync Fitbit** in Personal to import daily activity, sleep and weight readings. Forecasting remains planned.
+**Project status** - v0.0.4 adds a [React dashboard](docs/development/DASHBOARD.md) for weight, nutrition, energy balance, physical activity, sleep and data coverage. The dashboard reads FastAPI and dbt views over separate demo and personal PostgreSQL databases. Manual measurements, body CSV imports and [daily nutrition](docs/api/NUTRITION.md) are available through the API. [Google sign-in](docs/integrations/GOOGLE_LOGIN.md) protects Personal records. After Google Health consent, use **Sync Fitbit** in Personal to import daily activity, sleep and weight readings. The [missing data policy](docs/analytics/IMPUTATION.md) separates measured values from candidate forecast inputs. Saved forecasts remain planned.
 
 ### Run the backend
 
@@ -135,7 +135,7 @@ flowchart TD
 | 1 | Build the dashboard, measurement editor, CSV import, and synthetic demo. |
 | 2 | Add baseline forecasts, saved predictions, and historical evaluation. |
 | 3 | Verify device integrations and support historical imports and incremental synchronization. |
-| 4 | Add meal logging, photo-assisted food recognition, and nutrient estimates. |
+| 4 | Add meal logging, photo-assisted food recognition, and nutrient estimates. Follow up with a [local USDA nutrient cache](docs/integrations/MEAL_PREVIEW.md#planned-usda-nutrient-cache). |
 | 5 | Compare hypothetical routines and evaluate personalized models against the baselines. |
 | 6 | Improve mobile usability, accessibility, privacy, backup, and restore. |
 

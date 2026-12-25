@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, HTTPException, Query, Response
 from pydantic import BaseModel, ConfigDict, Field, model_validator
-from sqlalchemy import select
+from sqlalchemy import select, text
 
 from app.db import Dataset
 from app.measurements.routes import session
@@ -155,3 +155,59 @@ def delete_day(
     with session(dataset, writing=True) as store:
         append_day(store, day, expected_revision, None)
         return Response(status_code=204, headers={"X-Revision": str(expected_revision + 1)})
+
+
+class Review(BaseModel):
+    complete: bool
+    meal_ids: list[UUID]
+    review_id: int
+
+
+class MealDay(Review):
+    kcal: float
+
+
+def meal_day(store: MeasurementStore, day: date) -> MealDay:
+    snapshot = (
+        store.conn.execute(
+            text("""
+        select m.meal_record_ids as meal_ids, m.energy_intake_kcal as kcal,
+               coalesce(r.review_id, 0) as review_id,
+               coalesce(r.complete and r.meal_ids = m.meal_record_ids, false) as complete
+        from staging.int_daily_meals m
+        left join staging.int_latest_reviews r using (user_id, date)
+        left join staging.stg_nutrition_daily n using (user_id, date)
+        where m.user_id = :owner and m.date = :day
+          and m.energy_intake_kcal is not null and n.energy_intake_kcal is null
+    """),
+            {"owner": store.owner, "day": day},
+        )
+        .mappings()
+        .first()
+    )
+    if not snapshot:
+        raise HTTPException(404, "Requires meals with known calories and no daily calorie override")
+    return MealDay.model_validate(snapshot)
+
+
+@router.get("/{day}/review")
+def read_review(day: date, dataset: Dataset) -> MealDay:
+    with session(dataset) as store:
+        return meal_day(store, day)
+
+
+@router.put("/{day}/review")
+def review_meals(day: date, dataset: Dataset, data: Review) -> MealDay:
+    with session(dataset, writing=True) as store:
+        current = meal_day(store, day)
+        if current.meal_ids != data.meal_ids or current.review_id != data.review_id:
+            raise HTTPException(409, "Meals or confirmation changed. Review the day again.")
+        if current.complete != data.complete:
+            store.conn.execute(
+                text("""
+                insert into app.meal_day_reviews (user_id, local_date, meal_ids, complete)
+                values (:owner, :day, :ids, :complete)
+            """),
+                {"owner": store.owner, "day": day, "ids": data.meal_ids, "complete": data.complete},
+            )
+        return meal_day(store, day)

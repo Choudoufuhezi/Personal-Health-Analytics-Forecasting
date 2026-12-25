@@ -31,6 +31,7 @@ select
     nutrition.fat_g,
     nutrition.nutrition_record_id,
     nutrition.nutrition_source,
+    coalesce(nutrition.nutrition_logging_status, 'missing') as nutrition_logging_status,
     nutrition.meal_record_ids,
     nutrition.energy_intake_kcal is null as missing_intake,
     nutrition.energy_intake_kcal

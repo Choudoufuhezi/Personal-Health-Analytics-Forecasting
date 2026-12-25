@@ -13,7 +13,7 @@ All four GET endpoints accept optional `dataset` (demo by default, or personal),
 | /daily | mart_daily_features | Daily health values and provenance plus seven-day averages, counts and previous-day values |
 | /body-trends | mart_body_trends | A day with rolling statistics, counts and exact-lag changes |
 | /weekly | mart_weekly_summary | A Monday-based week with steps total, daily averages and observed day counts |
-| /quality | mart_data_quality | API groups daily presence flags by metric over the selected dates |
+| /quality | mart_data_quality | Per-metric coverage, latest observation and missing intervals within the selected dates |
 
 ## Trace one weight through the code
 
@@ -66,6 +66,12 @@ flowchart TD
 
 Staging and intermediate views live in the staging schema. The five mart views live in analytics. Alembic owns physical tables and schemas. The dbt project owns these views and their tests. Committed corrections flow into reads immediately. Build again after changing SQL or before starting a new installation.
 
+## Coverage and missing intervals
+
+`GET /api/v1/analytics/quality` intersects the inclusive requested dates with the observed calendar. Each metric includes expected, observed and missing day counts, coverage percentage, `last_observed`, `longest_gap_days` and chronological `gaps`. Each gap has inclusive ISO `start` and `end` dates and a `days` count. Filters apply before identifying runs, so a longer gap crossing a boundary is clipped. A recorded zero counts as present. The endpoint does not impute missing measurements.
+
+A fully observed metric has an empty gap list and a longest gap of zero. A wholly absent metric within history has one gap covering the full interval and no last observation. A range outside history returns an empty list. The dashboard uses [provisional readiness checks](../development/DASHBOARD.md#forecast-readiness) on the daily records for the same interval.
+
 ## Daily features
 
 The daily response adds three fields for each of `intake`, `expenditure`, `balance` (kcal), `steps`, `sleep` (hours) and `active_minutes`.
@@ -112,3 +118,7 @@ docker compose run --rm --build --no-deps test
 ```
 
 The dbt service runs `dbt build` separately for demo and personal. Both targets use their own credentials and databases. Startup waits for both builds to succeed. To inspect a single target, run `docker compose run --rm --no-deps dbt dbt test --target demo` after startup. The [model definitions](../../analytics/dbt/models/schema.yml) and [SQL tests](../../analytics/dbt/tests) describe checks. [Integration tests](../../apps/backend/tests/test_analytics.py) exercise changes inside rolled-back transactions.
+
+## Forecast inputs
+
+The [imputation policy](IMPUTATION.md) documents the separate forecast feature endpoint, intake completeness, point-in-time filters and synthetic masking results. Existing daily values, moving windows and quality counts remain observation-based.

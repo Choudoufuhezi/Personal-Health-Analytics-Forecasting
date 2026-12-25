@@ -51,6 +51,12 @@ Pop-Location
 
 Each item has food, low_g, high_g and a required alternatives array. Both providers use the same schema. An empty array means no extra choice. Up to two distinct alternatives may each specify a food and an independent gram range. The model decides when the visual evidence is ambiguous. It may still miss a plausible alternative. The report keeps the full analysis alongside the reviewed items and confirmed weights.
 
+## Planned USDA nutrient cache
+
+Deferred until after meal logging. Cache nutrient details per 100 g locally by FoodData Central ID after the user selects a food. Keep the retrieval time, units and missing values. Reuse fresh entries across meals and refresh expired entries without changing previously confirmed meals.
+
+Verify that a repeated selection skips the detail request, different IDs stay separate and failed requests never replace valid data. Food search, photos and personal portions remain outside this cache.
+
 ## Validation
 
 Compare recognized items against a weighed recipe, record omissions, compare suggested ranges with measured grams and verify the selected cooked or raw preparation. Check ingredient totals against a label or independent reference. Repeat across several dishes before drawing conclusions about accuracy, latency or cost. This experiment excludes barcode lookup and mixed-dish decomposition beyond the proposed foods.

@@ -1,4 +1,5 @@
 # Each target uses its own database and login. Compose supplies both secrets.
+# Serialize view replacement because independent roots share downstream views.
 trajectory:
   target: demo
 
@@ -11,7 +12,7 @@ trajectory:
       user: trajectory_demo
       password: "{{ env_var('DBT_ENV_SECRET_DEMO_PASSWORD') }}"
       schema: staging
-      threads: 2
+      threads: 1
 
     personal:
       type: postgres
@@ -21,4 +22,4 @@ trajectory:
       user: trajectory_personal
       password: "{{ env_var('DBT_ENV_SECRET_PERSONAL_PASSWORD') }}"
       schema: staging
-      threads: 2
+      threads: 1

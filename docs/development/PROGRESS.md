@@ -1,5 +1,15 @@
 # Development progress
 
+## Milestone 2.2 - Missing data strategy
+
+[Policy and experiment results](../analytics/IMPUTATION.md) cover meal-day reviews, short-gap estimates, historical cutoffs and observed-only thresholds. Migration 0006 precedes the dbt rebuild. The synthetic masking experiment found no next-day improvement at 20% random masking. Estimates remain optional.
+
+## Milestone 2.1 - Data quality and forecast readiness
+
+[Coverage](DASHBOARD.md#forecast-readiness) now shows selectable timelines, gap dates, last observations, longest gaps, shared observation days and provisional sample thresholds for four weight models. These checks use the selected history and do not run forecasts. Milestone 2.2 adds missing-data treatment and historical cutoffs.
+
+Both dbt targets passed 40 checks each. Ruff, mypy, 124 backend tests and 13 frontend tests passed. Formatting excluded the pre-existing missing newline in app/measurements/models.py. Edge verified Demo timelines, range changes, dark mobile layout and weight hiding with a simulated profile. No personal health records were used for browser verification.
+
 ## Milestone 2 - Daily features and trends
 
 The [daily feature view](../analytics/ANALYTICS.md#daily-features) returns seven-calendar-day averages, observation counts and one-day lags for energy intake, expenditure, paired balance, sleep, steps and active minutes. The dashboard adds energy views and optional rolling lines for steps and sleep. These features use the latest records. Historical forecast evaluation still requires revision cutoffs. Missing meals can bias intake and balance.

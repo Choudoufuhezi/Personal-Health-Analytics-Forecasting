@@ -14,10 +14,23 @@ Start the [local stack](SETUP.md) and open [Trajectory](http://127.0.0.1:5173). 
 
 - **Overview** shows weight, energy, macronutrients, activity and sleep. The date presets end on the last day in the selected history. Select Custom to include specific calendar dates. The API clips the range to available history. The dashboard shows that actual span if it differs.
 - **Daily log** lists dates newest first. Scroll horizontally on smaller screens. A dash means unavailable. A zero is a recorded value.
-- **Coverage** gives each metric's observed days over the same in-range calendar days.
+- **Coverage** shows a calendar strip per metric, from oldest to newest. Expand a row for missing dates. The latest observation and longest gap refer only to the selected range within recorded history.
 - **Refresh** reloads the profile and history and resets to the latest 30 days. Changing databases also resets the dates. Theme and navigation are session UI state. The app stores no readings in browser storage.
 
 The energy chart opens in **Daily** with intake on the left and expenditure on the right. Choose **7-day average** for trailing intake and expenditure lines, or **Balance** for signed daily differences and their paired seven-day mean. Each inspection shows the actual observation counts for the selected window. Use **7-day trend** on Sleep or Physical activity to replace the selected-range reference line with a rolling mean. The card headline still summarizes the whole selected range. Choose a pair or use the previous and next buttons for exact daily values. Narrow screens can scroll the chart. Balance uses the average of signed daily differences on paired days. The macro scale compares grams without setting targets. The weight panel uses server-computed trailing averages, including observations before the selected window. A hollow marker and dashed segment carry the last available window's mean to the following calendar date when the final day has a mean. It is a visual reference only, excluded from readings, summary statistics and coverage. Fewer than four measured days in the range suppress the chart.
+
+## Forecast readiness
+
+The Coverage page checks the current selection for measured weight and other inputs. These are provisional sample-size rules for exploring models. Meeting a minimum gives no evidence of accuracy. No model is trained or evaluated on this page.
+
+| Weight model | Minimum within the displayed calendar |
+| --- | --- |
+| Naive forecast | One measured weight day |
+| Seven-day moving average | Measured weight on each of the last seven days in the selection |
+| Exponential smoothing | 14 measured weight days |
+| Multivariate regression | 60 days with measured weight, intake, expenditure, steps and sleep together |
+
+The seven-day check is stricter than the descriptive rolling average on Overview, which can use incomplete windows. Same-day counts show how many dates have weight and both energy values, then how many also have steps and sleep. Each date counts once. Intake requires a daily calorie total or a reviewed meal day. In Personal, use Overview > Meals > Review day to mark the day complete or reopen it. [Optional estimates](../analytics/IMPUTATION.md) appear as a separate candidate count. Widen a short selection to check longer histories. Hiding weight removes weight coverage, overlap counts and forecast checks from this view.
 
 ## Data path
 

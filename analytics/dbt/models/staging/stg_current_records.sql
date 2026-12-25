@@ -16,6 +16,7 @@ with ranked_revisions as (
             order by revision desc
         ) as position
     from {{ source('raw', 'source_records') }}
+    where created_at <= {{ available_at_cutoff() }}
 )
 
 select
