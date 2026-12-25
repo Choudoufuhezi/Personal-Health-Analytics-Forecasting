@@ -51,4 +51,4 @@ For signed error $e = predicted - actual$, MAE averages absolute error, RMSE tak
 | 90 | moving_average | 90 | 84 | 1.3663 | 1.6238 | 0.6976 | 1.68% |
 | 90 | ses | 220 | 84 | 1.3738 | 1.6359 | 0.6986 | 1.14% |
 
-The seven-day average improved matched seven-day MAE by about 15%, but it scored only 101 origins versus 306 for naive. All three models overpredicted on average at 90 days. Overlapping horizons create correlated errors. The synthetic run cannot establish personal performance or a reliable winner. Keep hyperparameter tuning separate from final evaluation. Comparing imputation policies is meaningful once a model consumes signals that can be filled.
+The seven-day average improved matched seven-day MAE by about 15%, but it scored only 101 origins versus 306 for naive. All three models overpredicted on average at 90 days. Overlapping horizons create correlated errors. The synthetic run cannot establish personal performance or a reliable winner. Keep hyperparameter tuning separate from final evaluation. See [the seven-model comparison](REGRESSION.md#seven-model-comparison) for behaviour features with and without imputation.

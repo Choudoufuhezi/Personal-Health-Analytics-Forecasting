@@ -17,6 +17,7 @@ import { Quality } from './Quality'
 import './style.css'
 import { MealLogger } from './MealLogger'
 
+const Forecast = lazy(() => import('./Forecast'))
 const Charts = lazy(() => import('./Charts'))
 const client = new QueryClient({
   defaultOptions: { queries: { retry: 1, gcTime: 0, refetchOnWindowFocus: false } },
@@ -38,7 +39,7 @@ function Status({ retry, message }: { retry?: () => void; message?: string }) {
   )
 }
 
-const tabs = ['Overview', 'Daily log', 'Coverage'] as const
+const tabs = ['Overview', 'Trajectory', 'Daily log', 'Coverage'] as const
 type Tab = (typeof tabs)[number]
 type Range = { start: string; end: string }
 
@@ -109,6 +110,8 @@ function Dashboard({ dataset, tab }: { dataset: Dataset; tab: Tab }) {
 
   if (bounds.isError) return <Status retry={() => bounds.refetch()} />
   if (bounds.isPending) return <Status />
+  if ((!last || !first) && tab === 'Trajectory' && dataset === 'personal' && !hidden)
+    return <Suspense fallback={<Status />}><Forecast rows={[]} dataset={dataset} /></Suspense>
   if (!last || !first)
     return (
       <Status
@@ -180,6 +183,13 @@ function Dashboard({ dataset, tab }: { dataset: Dataset; tab: Tab }) {
               <Charts rows={rows} hidden={hidden} />
             </Suspense>
           )}
+          {tab === 'Trajectory' && (hidden ? (
+            <Status message="Weight hidden by your profile settings." />
+          ) : (
+            <Suspense fallback={<Status />}>
+              <Forecast rows={rows} dataset={dataset} custom={!!range} />
+            </Suspense>
+          ))}
           {tab === 'Daily log' && <DailyLog rows={rows} hidden={hidden} />}
           {tab === 'Coverage' && <Quality dataset={dataset} coverage={result.data.coverage} rows={rows} hidden={hidden} />}
         </>

@@ -30,8 +30,8 @@ export function assessWeight(rows: Inputs[]) {
       minimum: 14,
     },
     {
-      model: 'Multivariate regression',
-      basis: 'Observed inputs and complete intake',
+      model: 'Regression data screen',
+      basis: 'Five observed inputs (training pairs vary by horizon)',
       count: complete.length,
       minimum: 60,
     },

@@ -1,5 +1,11 @@
 # Development progress
 
+## Milestone 2.3.5 - Weight-change regression and visual preview
+
+[OLS and Ridge](../analytics/REGRESSION.md) fit separate change targets and report diagnostics. Demo > Trajectory displays projections, historical error bands and three scales. Signed-in Personal previews show training shortfalls and omit error bands. The seven-model event-time comparison uses synthetic observations. Forecast persistence and validated interval coverage remain pending.
+
+Isolated Compose ran both dbt targets, 172 backend tests, Ruff, mypy and the dashboard build with 19 frontend tests. Headless Edge verified desktop and 375px dark Demo layouts and model and scale switching. No personal records were used.
+
 ## Milestones 2.3.3, 2.3.4 and 2.4 - Baselines and walk-forward evaluation
 
 [Walk-forward results](../analytics/BACKTESTING.md) cover 365 synthetic origins. The internal runner scores exact measured targets, reports individual and shared sample sizes, and supports revision-aware replay. No personal forecasts or model selection are enabled. Regression, persistence and HTTP predictions remain pending.

@@ -1,6 +1,6 @@
 # Weight forecasting interface
 
-Milestone 2.3.1 defines the internal Python boundary for baseline models. Milestone 2.3.2 adds the first internal estimator. HTTP prediction and persistence are still planned.
+Milestone 2.3.1 defines the internal Python boundary for baseline models. Milestone 2.3.2 adds the first internal estimator. The [regression preview](REGRESSION.md) runs on Demo and signed-in Personal data. Saved forecasts remain planned.
 
 ## Run a model
 
@@ -56,4 +56,4 @@ The runner generates local target dates in request order and rejects missing or 
 
 ## Remaining work
 
-[Moving average, exponential smoothing and walk-forward evaluation](BACKTESTING.md) now use this interface. Regression is pending. Saved runs require atomic writes of specifications, provenance and points. Before enabling persistence, add an Alembic migration for 14 days. The current database allows 7, 30, 90 and 180 days. The internal baseline interface requests 7, 14, 30 and 90 days and reserves 180 for later evaluation. No database constraints change in this milestone.
+[Moving average, exponential smoothing and walk-forward evaluation](BACKTESTING.md) now use this interface. The Demo preview fits [direct change regressions](REGRESSION.md) independently per horizon. Saved runs require atomic writes of specifications, provenance and points. Before enabling persistence, add an Alembic migration for 14 days. The current database allows 7, 30, 90 and 180 days. The internal baseline interface requests 7, 14, 30 and 90 days and reserves 180 for later evaluation. No database constraints change in this milestone.

@@ -142,8 +142,8 @@ function Readiness({ rows, dataset }: { rows: Row[]; dataset: Dataset }) {
       </div>
       {candidates.data && (
         <p>
-          {candidates.data.filter((day) => day.regression_eligible).length}/{rows.length} days usable
-          with optional estimates. Minimum checks count observations only.
+          {candidates.data.filter((day) => day.regression_eligible).length}/{rows.length} days with all five signals
+          after optional estimates. Forecasts require 60 training pairs per horizon.
         </p>
       )}
       {candidates.isError && <button onClick={() => candidates.refetch()}>Retry estimates</button>}

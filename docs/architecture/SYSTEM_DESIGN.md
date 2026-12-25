@@ -56,6 +56,6 @@ These are proposed locations. Add ignore rules before generating data. Stream CS
 
 1. Create the personal and demo databases, owner constraints, migration tests and synthetic fixtures.
 2. Deliver body entry, corrections, CSV import and daily trends end to end. Add activity and sleep context.
-3. Save a baseline forecast and reproduce its inputs. Score it after the target day. Verify the [acceptance cases](DATA_FLOW.md#acceptance-cases) before enabling personal forecasts.
+3. Save a baseline forecast and reproduce its inputs. Score it after the target day. Verify the [acceptance cases](DATA_FLOW.md#acceptance-cases) before enabling saved personal forecasts.
 
 Live wearable connections, nutrition images, causal simulations, shared access and behavioural experiments are outside this release.

@@ -48,3 +48,7 @@ Run the normal Compose startup with --build to apply 0002 and rebuild the views.
 The test service runs Ruff, formatting checks, mypy and pytest against the demo database. Test changes roll back. Use a fresh Compose project name for independent migration experiments. Do not remove an existing volume to resolve connection problems. Inspect init logs first.
 
 For host editing, install uv, then run `uv sync --locked` and `uv run --locked ruff format .` from apps/backend. The database hostname resolves within Compose. Run the application tests there.
+
+## Local release workflow
+
+Develop and run automated tests with synthetic data in a separate Compose project using distinct ports and volumes. After tests pass, run `docker compose up -d --build --wait` from the repository root with the original local configuration. Preserve the PostgreSQL volumes and OAuth settings. Verify the dashboard in a browser at http://127.0.0.1:5173 and check the Google callback on that same origin before committing and pushing. Stop the isolated project using its explicit project name. Keep Google sign-in on the registered main origin.

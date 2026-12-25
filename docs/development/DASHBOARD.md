@@ -19,6 +19,10 @@ Start the [local stack](SETUP.md) and open [Trajectory](http://127.0.0.1:5173). 
 
 The energy chart opens in **Daily** with intake on the left and expenditure on the right. Choose **7-day average** for trailing intake and expenditure lines, or **Balance** for signed daily differences and their paired seven-day mean. Each inspection shows the actual observation counts for the selected window. Use **7-day trend** on Sleep or Physical activity to replace the selected-range reference line with a rolling mean. The card headline still summarizes the whole selected range. Choose a pair or use the previous and next buttons for exact daily values. Narrow screens can scroll the chart. Balance uses the average of signed daily differences on paired days. The macro scale compares grams without setting targets. The weight panel uses server-computed trailing averages, including observations before the selected window. A hollow marker and dashed segment carry the last available window's mean to the following calendar date when the final day has a mean. It is a visual reference only, excluded from readings, summary statistics and coverage. Fewer than four measured days in the range suppress the chart.
 
+## Trajectory
+
+In Demo select **Trajectory** and choose Ridge or OLS. The history end sets the forecast origin to the following day. Switch between kg, change and percentage. See [interpretation and limitations](../analytics/REGRESSION.md). Signed-in Personal mode uses completed local days and shows training shortfalls for each horizon. Personal error bands are disabled. Hiding weight suppresses this view.
+
 ## Forecast readiness
 
 The Coverage page checks the current selection for measured weight and other inputs. These are provisional sample-size rules for exploring models. Meeting a minimum gives no evidence of accuracy. No model is trained or evaluated on this page.
@@ -28,7 +32,7 @@ The Coverage page checks the current selection for measured weight and other inp
 | Naive forecast | At least one measured weight in the final seven days of the selected range |
 | Seven-day moving average | Measured weight on each of the last seven days in the selection |
 | Exponential smoothing | 14 measured weight days with at least one in the final seven days |
-| Multivariate regression | 60 days with measured weight, intake, expenditure, steps and sleep together |
+| Regression data screen | 60 days with measured weight, intake, expenditure, steps and sleep together as a rough coverage check. Actual fitting requires 60 eligible training pairs per horizon |
 
 The seven-day check is stricter than the descriptive rolling average on Overview, which can use incomplete windows. Same-day counts show how many dates have weight and both energy values, then how many also have steps and sleep. Each date counts once. Intake requires a daily calorie total or a reviewed meal day. In Personal, use Overview > Meals > Review day to mark the day complete or reopen it. [Optional estimates](../analytics/IMPUTATION.md) appear as a separate candidate count. Widen a short selection to check longer histories. Hiding weight removes weight coverage, overlap counts and forecast checks from this view.
 

@@ -37,7 +37,7 @@ Compute the displayed BMI from weight in kg divided by current profile height in
 
 ## From daily weights to forecasts
 
-- Start with the last measured daily median and a trailing seven-calendar-day mean. Use complete local days before the origin date. Version minimum coverage, recency and supported horizon rules with the model. Until those rules are validated, keep personal forecasts disabled. An ineligible attempt records the reason and returns no points.
+- Start with the last measured daily median and a trailing seven-calendar-day mean. Use complete local days before the origin date. Version minimum coverage, recency and supported horizon rules with the model. Keep saved personal forecasts disabled pending validation. The signed-in read-only preview returns a reason and null predictions for ineligible horizons.
 - For walk-forward testing, advance the cutoff chronologically and reconstruct each information set separately. Historical rows imported today were unavailable yesterday. Label any event-time-only retrospective study separately and exclude it from live performance. Generate synthetic histories with simulated availability times for reproducible tests.
 - Compare models on matching origins and target dates. Save the specification and input links before returning predictions. Use only supported horizons. Leave intervals absent until their estimation method is justified.
 - After a target day closes, evaluate against its daily measured median. A missing day stays unscored. Never substitute a nearby date. Append a new evaluation after corrections. Select the latest snapshot per point **before** excluding null actuals. Keep pending points separate from closed days with missing observations.

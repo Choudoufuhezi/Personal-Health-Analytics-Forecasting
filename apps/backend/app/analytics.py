@@ -1,18 +1,22 @@
 """Read current dbt views. All dates are inclusive local calendar dates."""
 
-from datetime import date
+from datetime import date, datetime, time, timedelta
 from enum import StrEnum
-from typing import Annotated
+from typing import Annotated, Literal
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import AwareDatetime
-from sqlalchemy import text
+from sqlalchemy import select, text
 
 from app.analytics_models import BodyTrend, Coverage, DailyHealth, WeeklySummary
 from app.db import Dataset, check_identity, engine
-from app.forecasting.history import daily_inputs, revision_cutoff
+from app.forecasting.history import daily_inputs, load_snapshot, model_day, revision_cutoff
+from app.forecasting.models import ForecastRequest
+from app.forecasting.preview import Preview, preview
 from app.imputation import Features, build_features
 from app.profiles import local_owner
+from app.schema_v1 import profiles
 
 router = APIRouter(prefix="/api/v1/analytics", tags=["Analytics"])
 
@@ -146,3 +150,47 @@ def forecast_features(
             rows = daily_inputs(conn, local_owner(conn), window.end)
     features = build_features(rows, retrospective=retrospective)
     return [row for row in features if row.date >= window.start]
+
+
+@router.get("/weight-preview")
+def weight_preview(
+    dataset: Dataset, end: date | None = None, model: Literal["ols", "ridge"] = "ridge"
+) -> Preview:
+    """Personal uses known revisions and completed local days. Demo uses event time."""
+    if end is not None and end > date.max - timedelta(days=91):
+        raise HTTPException(422, "End date exceeds forecast calendar")
+    with engine(dataset).connect() as conn:
+        check_identity(conn, dataset)
+        owner = local_owner(conn)
+        profile = conn.execute(select(profiles).where(profiles.c.user_id == owner)).one()
+        if profile.hide_weight:
+            raise HTTPException(403, "Weight is hidden by the profile")
+        if dataset == Dataset.personal:
+            zone = ZoneInfo(profile.timezone)
+            now = conn.scalar(text("select transaction_timestamp()")).astimezone(zone)
+            cutoff = now
+            if end is not None and end < now.date() - timedelta(days=1):
+                cutoff = datetime.combine(end + timedelta(days=1), time.min, zone)
+            request = ForecastRequest(
+                cutoff_at=cutoff,
+                zone=profile.timezone,
+                mode="live" if cutoff == now else "backtest",
+            )
+            snapshot = load_snapshot(conn, dataset, request)
+            return preview(snapshot.days, request.origin, model, calibrate=False)
+        if end is None:
+            raise HTTPException(422, "Demo requires a history end date")
+        rows = daily_inputs(conn, owner, end)
+        weights = conn.execute(
+            text("""
+            select date, array_agg(record_id order by record_id) as ids
+            from staging.stg_body_measurements where user_id=:owner and date<=:end
+            and methods->>'weight_kg'='measured' and weight_kg is not null group by date
+        """),
+            {"owner": local_owner(conn), "end": end},
+        )
+        ids = {day: tuple(records) for day, records in weights}
+    if not rows or rows[-1].date != end:
+        raise HTTPException(422, "Select a date within demo history")
+    days = tuple(model_day(row, ids.get(row.date, ())) for row in build_features(rows, "none"))
+    return preview(days, end + timedelta(days=1), model)

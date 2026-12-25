@@ -58,7 +58,11 @@ See [body measurements and CSV](BODY_MEASUREMENTS.md) for the seven additional o
 
 ## Internal forecast interface
 
-[Weight model requests and outputs](../analytics/FORECASTING.md) are internal Python types. The internal `naive-v1` baseline uses the most recent measured daily median within seven completed days. The forecast-features endpoint still returns analytics inputs only. [Walk-forward scores](../analytics/BACKTESTING.md) are available from the internal Python runner and synthetic demo command. No HTTP prediction or persistence route is enabled.
+[Weight model requests and outputs](../analytics/FORECASTING.md) are internal Python types. The internal `naive-v1` baseline uses the most recent measured daily median within seven completed days. The forecast-features endpoint still returns analytics inputs only. [Walk-forward scores](../analytics/BACKTESTING.md) are available from the internal Python runner and synthetic demo command. The read-only preview below is separate from saved runs.
+
+### GET /api/v1/analytics/weight-preview
+
+Supply dataset=demo, end=YYYY-MM-DD (inclusive history end) and optionally model=ridge or model=ols. The origin is end plus one local day. A date outside Demo history returns 422. For dataset=personal, sign in (401 otherwise). Omit end for a live preview through yesterday in the profile time zone. Earlier dates use revisions available at the following local midnight. Personal returns null error radii. A hidden weight profile returns 403. The response has origin, baseline_date, baseline_kg, model, penalty and points for 7, 14, 30 and 90 days. Each point includes horizon_days, target_date, pairs, missing_pairs, predicted_kg, change_kg, calibration_count, radius_kg, rank, condition, residual_rmse_kg and standardized coefficients. Missing evidence yields a reason and null projections. See [assumptions and limitations](../analytics/REGRESSION.md).
 
 ## Missing data and daily reviews
 
