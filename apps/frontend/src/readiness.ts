@@ -15,7 +15,7 @@ export function assessWeight(rows: Inputs[]) {
   )
   const complete = paired.filter((row) => row.steps !== null && row.sleep_hours !== null)
   const checks = [
-    { model: 'Naive forecast', basis: 'Days with measured weight', count: weights.length, minimum: 1 },
+    { model: 'Naive forecast', basis: 'Weight in the final 7 days', count: recent.length, minimum: 1 },
     {
       model: '7-day moving average',
       basis: 'Weight in the final 7 days',

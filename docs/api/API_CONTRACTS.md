@@ -58,7 +58,7 @@ See [body measurements and CSV](BODY_MEASUREMENTS.md) for the seven additional o
 
 ## Internal forecast interface
 
-[Weight model requests and outputs](../analytics/FORECASTING.md) are internal Python types. The forecast-features endpoint still returns analytics inputs only. No HTTP prediction or persistence route is enabled.
+[Weight model requests and outputs](../analytics/FORECASTING.md) are internal Python types. The internal `naive-v1` baseline uses the most recent measured daily median within seven completed days. The forecast-features endpoint still returns analytics inputs only. No HTTP prediction or persistence route is enabled.
 
 ## Missing data and daily reviews
 

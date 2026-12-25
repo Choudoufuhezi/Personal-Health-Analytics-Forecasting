@@ -25,7 +25,7 @@ The Coverage page checks the current selection for measured weight and other inp
 
 | Weight model | Minimum within the displayed calendar |
 | --- | --- |
-| Naive forecast | One measured weight day |
+| Naive forecast | At least one measured weight in the final seven days of the selected range |
 | Seven-day moving average | Measured weight on each of the last seven days in the selection |
 | Exponential smoothing | 14 measured weight days |
 | Multivariate regression | 60 days with measured weight, intake, expenditure, steps and sleep together |

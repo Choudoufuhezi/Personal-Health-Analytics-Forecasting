@@ -37,6 +37,11 @@ describe('weight data checks', () => {
     expect(result.pairedDays).toBe(0)
     expect(result.completeDays).toBe(0)
   })
+  it('requires one measured weight within the last seven days for persistence', () => {
+    const gap = { ...day, weight_kg: null }
+    expect(assessWeight([day, ...Array(6).fill(gap)]).checks[0].met).toBe(true)
+    expect(assessWeight([day, ...Array(7).fill(gap)]).checks[0].met).toBe(false)
+  })
   it('positions gaps by calendar day across leap day and DST', () => {
     expect(dayOffset('2024-02-28', '2024-03-11')).toBe(12)
   })

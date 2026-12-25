@@ -1,6 +1,6 @@
 # Weight forecasting interface
 
-Milestone 2.3.1 defines the internal Python boundary for baseline models. There is no prediction endpoint, production estimator or saved forecast in this milestone.
+Milestone 2.3.1 defines the internal Python boundary for baseline models. Milestone 2.3.2 adds the first internal estimator. HTTP prediction and persistence are still planned.
 
 ## Run a model
 
@@ -8,6 +8,7 @@ The caller supplies a connection for one dataset, a validated request and a mode
 
 ```python
 from app.forecasting.history import load_snapshot
+from app.forecasting.naive import NaiveForecast
 from app.forecasting.models import ForecastRequest, run_model
 
 request = ForecastRequest(
@@ -18,7 +19,7 @@ request = ForecastRequest(
     imputation="none",
 )
 snapshot = load_snapshot(conn, dataset, request)
-runs = [run_model(model, snapshot) for model in models]
+run = run_model(NaiveForecast(), snapshot)
 ```
 
 Use a consistent database snapshot for comparisons with concurrent writes. The loader checks database identity and scopes queries to the local owner. Each model receives immutable daily values without database access from the runner. The tests use a fixture model with predetermined outputs to exercise the contract independently of any fitted algorithm.
@@ -31,6 +32,22 @@ Use a consistent database snapshot for comparisons with concurrent writes. The l
 - Build a dense calendar through yesterday, including trailing gaps. Empty history yields an empty tuple. A model must explicitly check recency and minimum evidence.
 - Use [observations only](IMPUTATION.md) by default. Opt into `policy` to allow short estimates for activity, expenditure or sleep. Each estimate carries its signal and method. The model never receives retrospective weight interpolation or partial intake as a numeric input.
 
+## Naive forecast
+
+[NaiveForecast](../../apps/backend/app/forecasting/naive.py) implements the persistence benchmark `naive-v1`. It assumes the last measured daily median remains constant. There are no fitted parameters, trend, imputed weights or prediction intervals.
+
+Let $D$ be the local forecast origin and $t$ the most recent completed local day with a measured median $w_t$. The prediction for every requested horizon $h$ is
+
+$$
+\hat{w}_{D+h} = w_t, \qquad 1 \le D-t \le 7.
+$$
+
+The seven-day age limit is provisional. The model needs one day with a measurement in that window. Missing measurements throughout history and a stale last measurement return different reasons with zero points. Even if other models use the optional imputation policy on the same snapshot, this baseline reads only measured weight.
+
+For example, with an origin of January 1, December 25 qualifies and December 24 is stale. If December 30 has readings of 80 and 84 kg and December 31 has only an estimate, the baseline returns 82 kg for January 8, January 15, January 31 and April 1 in 2026. This flat line provides a reference for future error comparisons at matching origins and horizons.
+
+[Tests](../../apps/backend/tests/test_naive.py) exercise a synthetic 2025 calendar under a same-day availability assumption, and separately verify the real revision-aware loader in a rolled-back Demo transaction. The synthetic example checks forecast generation only. It does not measure accuracy.
+
 ## Adding a model
 
 Supply a versioned `ModelSpec` with parameters and assumptions. Implement `predict(snapshot)`. Return a dictionary of kg for the exact requested horizons, or `Insufficient(reason=...)` with a nonempty reason and no points. Eligibility belongs to the model. The dashboard counts remain provisional.
@@ -39,4 +56,4 @@ The runner generates local target dates in request order and rejects missing or 
 
 ## Remaining work
 
-The next baseline is last measured weight. Moving average, exponential smoothing and regression will share the same boundary. Saved runs require atomic writes of specifications, provenance and points. Before enabling persistence, add an Alembic migration for 14 days. The current database allows 7, 30, 90 and 180 days. The internal baseline interface requests 7, 14, 30 and 90 days and reserves 180 for later evaluation. No database constraints change in this milestone.
+Moving average, exponential smoothing and regression will share the same boundary. Saved runs require atomic writes of specifications, provenance and points. Before enabling persistence, add an Alembic migration for 14 days. The current database allows 7, 30, 90 and 180 days. The internal baseline interface requests 7, 14, 30 and 90 days and reserves 180 for later evaluation. No database constraints change in this milestone.

@@ -1,5 +1,11 @@
 # Development progress
 
+## Milestone 2.3.2 - Naive weight forecast
+
+[The persistence baseline](../analytics/FORECASTING.md#naive-forecast) repeats the latest measured daily median across requested horizons when it falls within seven completed local days. Coverage uses the final seven days of the selected range for its provisional check. Forecast persistence, HTTP predictions and evaluation are pending.
+
+Isolated Compose completed both dbt targets, Ruff, mypy, 153 backend tests and the dashboard test and build stages. Seven new backend cases include the synthetic calendar, measurement age thresholds and a rollback-only Demo run. No personal data were used.
+
 ## Milestone 2.3.1 - Forecasting architecture and model interface
 
 The [internal weight model interface](../analytics/FORECASTING.md) supplies frozen point-in-time histories, local target dates, measured revision IDs and explicit insufficient-data results. Estimators and saved runs are pending. The 14-day horizon requires a database migration before persistence.
