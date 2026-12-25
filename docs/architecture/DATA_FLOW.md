@@ -18,7 +18,7 @@ The [daily totals endpoint](../api/NUTRITION.md) writes a raw revision and typed
 
 ## From revisions to charts
 
-Current views are implemented in the [dbt project](../../analytics/dbt/models). See [lineage and metric definitions](../analytics/ANALYTICS.md). Historical queries remain planned. For backtests, first restrict revisions to those available by the cutoff, then rank revisions and exclude deleted or suspect rows. Preserve exact input IDs.
+Current views are implemented in the [dbt project](../../analytics/dbt/models). See [lineage and metric definitions](../analytics/ANALYTICS.md). The [forecast loader](../analytics/FORECASTING.md) applies a historical cutoff to daily inputs and regroups measured weights in the run zone. For backtests, first restrict revisions to those available by the cutoff, then rank revisions and exclude deleted or suspect rows. Preserve exact input IDs.
 
 | View | Purpose |
 | --- | --- |

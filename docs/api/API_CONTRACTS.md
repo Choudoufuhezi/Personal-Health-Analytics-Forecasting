@@ -56,6 +56,10 @@ See [daily nutrition](NUTRITION.md) for GET, PUT and DELETE on /api/v1/nutrition
 
 See [body measurements and CSV](BODY_MEASUREMENTS.md) for the seven additional operations, request examples, idempotent retries and revision checks. External integrations remain planned.
 
+## Internal forecast interface
+
+[Weight model requests and outputs](../analytics/FORECASTING.md) are internal Python types. The forecast-features endpoint still returns analytics inputs only. No HTTP prediction or persistence route is enabled.
+
 ## Missing data and daily reviews
 
 See [the feature and review contracts](../analytics/IMPUTATION.md) for GET /api/v1/analytics/forecast-features and GET or PUT /api/v1/nutrition/{day}/review. The daily response includes nutrition_logging_status.

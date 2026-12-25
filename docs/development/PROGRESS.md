@@ -1,5 +1,11 @@
 # Development progress
 
+## Milestone 2.3.1 - Forecasting architecture and model interface
+
+The [internal weight model interface](../analytics/FORECASTING.md) supplies frozen point-in-time histories, local target dates, measured revision IDs and explicit insufficient-data results. Estimators and saved runs are pending. The 14-day horizon requires a database migration before persistence.
+
+Isolated Compose ran migrations and both dbt builds. Ruff, formatting, mypy and 146 backend tests passed, including 17 new contract and snapshot tests. No frontend changes or live personal data checks.
+
 ## Milestone 2.2 - Missing data strategy
 
 [Policy and experiment results](../analytics/IMPUTATION.md) cover meal-day reviews, short-gap estimates, historical cutoffs and observed-only thresholds. Migration 0006 precedes the dbt rebuild. The synthetic masking experiment found no next-day improvement at 20% random masking. Estimates remain optional.

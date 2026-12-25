@@ -39,7 +39,7 @@ Use two PostgreSQL databases on the same local instance, each migrated independe
 | --- | --- | --- |
 | `analytics/ingestion/` | CSV adapters and synthetic generator code | Track code and fictional test fixtures only |
 | `analytics/dbt/` | SQL views, reusable transformations and tests | Track definitions |
-| `analytics/forecasting/` | Baselines, eligibility policies and evaluation | Track code and model specifications |
+| `apps/backend/app/forecasting/` | [Weight model interface](../analytics/FORECASTING.md) and point-in-time snapshots | Track code and model specifications |
 | `data/synthetic/` | Optional generated demo files | Ignore generated output |
 | Local application data outside the repository | Temporary uploads, user-requested exports and backups | Never track |
 | Private PostgreSQL volume | Tables, views and indexes | Never track |

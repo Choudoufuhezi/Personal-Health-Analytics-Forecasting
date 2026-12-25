@@ -10,7 +10,8 @@ from sqlalchemy import text
 
 from app.analytics_models import BodyTrend, Coverage, DailyHealth, WeeklySummary
 from app.db import Dataset, check_identity, engine
-from app.imputation import Features, Inputs, build_features
+from app.forecasting.history import daily_inputs, revision_cutoff
+from app.imputation import Features, build_features
 from app.profiles import local_owner
 
 router = APIRouter(prefix="/api/v1/analytics", tags=["Analytics"])
@@ -141,21 +142,7 @@ def forecast_features(
         raise HTTPException(422, "Historical replay requires a local end date")
     with engine(window.dataset).connect() as conn:
         check_identity(conn, window.dataset)
-        # Restore the default for callers sharing a test transaction or pooled connection.
-        if cutoff_at:
-            conn.execute(
-                text("select set_config('trajectory.cutoff_at', :ts, true)"),
-                {"ts": cutoff_at.isoformat()},
-            )
-        data = conn.execute(
-            text("""
-            select * from analytics.mart_forecast_inputs
-            where user_id = :owner and date <= :end order by date
-        """),
-            {"owner": local_owner(conn), "end": window.end},
-        ).mappings()
-        rows = [Inputs.model_validate(row) for row in data]
-        if cutoff_at:
-            conn.execute(text("select set_config('trajectory.cutoff_at', '', true)"))
+        with revision_cutoff(conn, cutoff_at):
+            rows = daily_inputs(conn, local_owner(conn), window.end)
     features = build_features(rows, retrospective=retrospective)
     return [row for row in features if row.date >= window.start]
