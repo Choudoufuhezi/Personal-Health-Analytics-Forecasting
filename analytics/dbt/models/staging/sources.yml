@@ -8,6 +8,7 @@ sources:
 
   - name: app
     tables:
+      - name: user_profiles
       - name: data_sources
       - name: body_measurements
       - name: activity_daily

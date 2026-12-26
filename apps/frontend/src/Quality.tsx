@@ -168,10 +168,10 @@ function Notes({ metrics, end }: { metrics: Map<string, Coverage>; end: string }
     notes.push(
       'Balance is unavailable on ' +
         days(balance.missing_days) +
-        '. Intake and expenditure must both be recorded.',
+        '. Only past days with complete intake and recorded expenditure qualify.',
     )
   if (intake?.observed_days)
-    notes.push('A single meal counts as an intake day. Missing meals can skew the energy balance.')
+    notes.push('A single meal counts toward logged intake. Partial days are excluded from balance.')
   if (!notes.length) return null
   return (
     <section className="coverage-notes">

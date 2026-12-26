@@ -283,7 +283,7 @@ function Weight({ rows }: Rows) {
 }
 
 const energyMetrics = [
-  ['energy_intake_kcal', 'Intake', ArrowDownLeft, 'intake'],
+  ['energy_intake_kcal', 'Logged intake', ArrowDownLeft, 'intake'],
   ['energy_expenditure_kcal', 'Expenditure', ArrowUpRight, 'expenditure'],
   ['energy_balance_kcal', 'Balance', Activity, 'ink'],
 ] as const
@@ -306,7 +306,7 @@ function EnergySummary({ rows }: Rows) {
               <div>
                 {label}
                 <small>
-                  {count}/{rows.length} days
+                  {count}/{rows.length} {key === 'energy_balance_kcal' ? 'complete days' : 'days'}
                 </small>
               </div>
             </div>
@@ -314,7 +314,7 @@ function EnergySummary({ rows }: Rows) {
           </div>
         )
       })}
-      <p>Balance averages only days with both values.</p>
+      <p>Logged intake includes partial days. Balance requires complete intake and recorded expenditure on days that have ended.</p>
     </section>
   )
 }
@@ -404,7 +404,7 @@ function EnergyPlot({ rows }: Rows) {
         </div>
       </div>
       {view === 'Balance' && !rows.some((row) => row.balance_observations_7d > 0) ? (
-        <p className="placeholder">Balance needs intake and expenditure on the same day.</p>
+        <p className="placeholder">No eligible balance yet. Mark a past day complete after logging all meals and check that expenditure is recorded.</p>
       ) : (
         <>
           <div
@@ -432,7 +432,7 @@ function EnergyPlot({ rows }: Rows) {
               ) : view === 'Balance' ? (
                 <>
                   Net {number(day.energy_balance_kcal, 0, true)} &middot; 7-day avg{' '}
-                  {number(day.balance_ma_7d, 0, true)} kcal ({day.balance_observations_7d}/7 paired days)
+                  {number(day.balance_ma_7d, 0, true)} kcal ({day.balance_observations_7d}/7 complete days)
                 </>
               ) : (
                 <>

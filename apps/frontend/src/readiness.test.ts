@@ -4,6 +4,7 @@ import { assessWeight, dayOffset } from './readiness'
 const day = {
   nutrition_logging_status: 'complete' as const,
   weight_kg: 75,
+  energy_balance_kcal: 0,
   energy_intake_kcal: 0,
   energy_expenditure_kcal: 2000,
   steps: 0,
@@ -15,7 +16,7 @@ describe('weight data checks', () => {
     const result = assessWeight([
       day,
       { ...day, sleep_hours: null },
-      { ...day, energy_intake_kcal: null },
+      { ...day, energy_balance_kcal: null },
       { ...day, weight_kg: null },
     ])
     expect(result.pairedDays).toBe(2)

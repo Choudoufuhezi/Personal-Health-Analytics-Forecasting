@@ -83,7 +83,22 @@ async def test_whole_day_precedence_and_expenditure_fallback(client):
     (day,) = await analytics(client)
     assert day["nutrition_record_id"] == result.json()["record_id"]
     assert day["meal_record_ids"] == [meal["record_id"]]
-    assert day["energy_balance_kcal"] == -1880 and day["protein_g"] == 6
+    assert day["energy_intake_kcal"] == 120 and day["protein_g"] == 6
+    assert day["energy_expenditure_kcal"] == 2000
+    assert day["energy_balance_kcal"] is None
+    (week,) = await analytics(client, "weekly")
+    assert week["balance_days"] == 0 and week["avg_energy_balance_kcal"] is None
+
+    review = REPORT + "/review?dataset=demo"
+    snapshot = (await client.get(review)).json()
+    approved = await client.put(review, json={**snapshot, "complete": True})
+    assert approved.status_code == 200
+    assert (await analytics(client))[0]["energy_balance_kcal"] == -1880
+    (week,) = await analytics(client, "weekly")
+    assert week["balance_days"] == 1 and week["avg_energy_balance_kcal"] == -1880
+    reopened = await client.put(review, json={**approved.json(), "complete": False})
+    assert reopened.status_code == 200
+    assert (await analytics(client))[0]["energy_balance_kcal"] is None
 
     params["expected_revision"] = 1
     result = await client.put(REPORT, params=params, json={**report, "energy_intake_kcal": 0})
@@ -142,3 +157,34 @@ async def test_reviewed_intake_and_forecast_cutoff(client, db):
     await log(client, portion(energy_kcal_100g=50))
     assert (await analytics(client))[0]["nutrition_logging_status"] == "partial"
     assert (await client.put(url, json=current)).status_code == 409
+
+
+async def test_balance_waits_for_profile_midnight(client, db):
+    from datetime import timedelta
+
+    from sqlalchemy import text
+
+    # The same date is today in UTC-12 and already over in UTC+14.
+    db.execute(text("update app.user_profiles set timezone='Etc/GMT+12'"))
+    today = db.scalar(text("select (now() at time zone 'Etc/GMT+12')::date"))
+    for day in (today, today + timedelta(days=1)):
+        response = await client.put(
+            f"/api/v1/nutrition/{day}?dataset=demo&expected_revision=0",
+            json=dict(zone=ZONE, energy_intake_kcal=2000, reported_expenditure_kcal=2100),
+        )
+        assert response.status_code == 200, response.text
+    result = await client.get(
+        "/api/v1/analytics/daily", params={"start": today, "end": today + timedelta(days=1)}
+    )
+    assert len(result.json()) == 2
+    for row in result.json():
+        assert row["nutrition_logging_status"] == "complete"
+        assert row["energy_intake_kcal"] == 2000
+        assert row["energy_balance_kcal"] is None
+    features = await client.get(
+        "/api/v1/analytics/forecast-features", params={"start": today, "end": today}
+    )
+    assert features.json()[0]["balance_kcal"] is None
+    db.execute(text("update app.user_profiles set timezone='Pacific/Kiritimati'"))
+    result = await client.get("/api/v1/analytics/daily", params={"start": today, "end": today})
+    assert result.json()[0]["energy_balance_kcal"] == -100

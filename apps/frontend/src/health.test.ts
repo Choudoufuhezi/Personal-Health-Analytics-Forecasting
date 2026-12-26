@@ -31,6 +31,14 @@ describe('daily averages', () => {
     expect(average(rows, 'energy_balance_kcal')).toEqual({ mean: -100, count: 2 })
     expect(average(rows, 'energy_intake_kcal')).toEqual({ mean: 2100, count: 3 })
   })
+  it('keeps partial logged calories without reporting a deficit', () => {
+    const rows = [
+      { energy_balance_kcal: null, energy_intake_kcal: 922.34, energy_expenditure_kcal: 4815.01 },
+      { energy_balance_kcal: null, energy_intake_kcal: 3964.19, energy_expenditure_kcal: null },
+    ] as Day[]
+    expect(average(rows, 'energy_balance_kcal')).toEqual({ mean: null, count: 0 })
+    expect(average(rows, 'energy_intake_kcal').mean).toBeCloseTo(2443.265)
+  })
   it('does not invent readings', () => {
     expect(average([], 'weight_kg')).toEqual({ mean: null, count: 0 })
     expect(number(null)).toBe('—')

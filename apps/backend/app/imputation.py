@@ -70,7 +70,11 @@ def estimate(
 
 
 def build_features(
-    rows: list[Inputs], strategy: Strategy = "policy", *, retrospective: bool = False
+    rows: list[Inputs],
+    strategy: Strategy = "policy",
+    *,
+    retrospective: bool = False,
+    closed_before: date | None = None,
 ) -> list[Features]:
     history: dict[str, list[float | None]] = {key: [] for key in SIGNALS}
     last: dict[str, int] = {}
@@ -113,7 +117,12 @@ def build_features(
             )
         intake = signals["intake"].value
         expenditure = signals["expenditure"].value
-        balance = intake - expenditure if intake is not None and expenditure is not None else None
+        closed = closed_before is None or row.date < closed_before
+        balance = (
+            intake - expenditure
+            if closed and intake is not None and expenditure is not None
+            else None
+        )
         result.append(
             Features(
                 date=row.date,

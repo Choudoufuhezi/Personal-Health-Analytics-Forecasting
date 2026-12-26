@@ -1,5 +1,11 @@
 # Development progress
 
+## Energy balance eligibility
+
+Daily balance, trailing means, weekly summaries and coverage now require complete intake and recorded expenditure on a closed local day. Logged intake retains partial totals. See [energy balance](../analytics/ANALYTICS.md#nutrition-and-energy-balance).
+
+176 backend tests and 25 frontend tests passed. Checks include reopening a day, a zero intake override, profile time zone boundaries and a narrow-screen summary with no eligible balance days.
+
 ## Meal sessions and multi-photo review
 
 A browser draft supports six independently analyzed photos, retries, additions, repeat checks and portion adjustments. One immutable snapshot preserves the source of each suggestion. See [dashboard instructions](DASHBOARD.md#log-a-meal). No migration is needed beyond 0007.

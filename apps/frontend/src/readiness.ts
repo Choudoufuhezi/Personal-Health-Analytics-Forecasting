@@ -3,7 +3,7 @@ import type { Day } from './health'
 export type LoggingStatus = 'complete' | 'partial' | 'unknown' | 'missing'
 type Inputs = { nutrition_logging_status: LoggingStatus } & Pick<
   Day,
-  'weight_kg' | 'energy_intake_kcal' | 'energy_expenditure_kcal' | 'steps' | 'sleep_hours'
+  'weight_kg' | 'energy_balance_kcal' | 'steps' | 'sleep_hours'
 >
 
 // Provisional sample-size checks, scoped to the selected calendar range.
@@ -11,7 +11,7 @@ export function assessWeight(rows: Inputs[]) {
   const weights = rows.filter((row) => row.weight_kg !== null)
   const recent = rows.slice(-7).filter((row) => row.weight_kg !== null)
   const paired = weights.filter(
-    (row) => row.nutrition_logging_status === 'complete' && row.energy_intake_kcal !== null && row.energy_expenditure_kcal !== null,
+    (row) => row.nutrition_logging_status === 'complete' && row.energy_balance_kcal !== null,
   )
   const complete = paired.filter((row) => row.steps !== null && row.sleep_hours !== null)
   const checks = [

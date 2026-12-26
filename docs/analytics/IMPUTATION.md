@@ -50,7 +50,7 @@ In Personal → Overview → Meals, select a date, check the logged total, then 
 | unknown | Meals exist but at least one portion lacks calories and no daily calorie override exists |
 | missing | Neither a daily calorie total nor any meals |
 
-Daily calorie overrides take precedence even if meals supply other nutrients. A report of expenditure or macros alone does not confirm intake. Partial sums remain visible in charts. They cannot supply a forecast balance.
+Daily calorie overrides take precedence even if meals supply other nutrients. A report of expenditure or macros alone does not confirm intake. Partial sums remain visible in charts. They cannot supply a forecast balance or a dashboard balance. Dashboard balance requires a closed local day and recorded expenditure. The forecast-features endpoint also excludes open days from balance and regression eligibility. Its separate imputation policy can supply flagged expenditure estimates on closed days.
 
 `GET /api/v1/nutrition/{day}/review?dataset=personal` returns the meal revision IDs, review ID, kcal and completion flag. Send the IDs and desired `complete` flag back via PUT. Reload on 409. A day without reviewable meal calories returns 404. Reviews are append-only and match the exact ordered set of meal revisions. An added, moved or edited meal changes this set. Restoring the exact former set can restore a matching confirmation.
 

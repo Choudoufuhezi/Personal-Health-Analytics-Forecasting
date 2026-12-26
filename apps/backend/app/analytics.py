@@ -146,9 +146,16 @@ def forecast_features(
         raise HTTPException(422, "Historical replay requires a local end date")
     with engine(window.dataset).connect() as conn:
         check_identity(conn, window.dataset)
+        owner = local_owner(conn)
+        zone = conn.execute(
+            select(profiles.c.timezone).where(profiles.c.user_id == owner)
+        ).scalar_one()
+        now = conn.scalar(text("select transaction_timestamp()"))
+        as_of = min(now, cutoff_at) if cutoff_at else now
+        closed_before = as_of.astimezone(ZoneInfo(zone)).date()
         with revision_cutoff(conn, cutoff_at):
-            rows = daily_inputs(conn, local_owner(conn), window.end)
-    features = build_features(rows, retrospective=retrospective)
+            rows = daily_inputs(conn, owner, window.end)
+    features = build_features(rows, retrospective=retrospective, closed_before=closed_before)
     return [row for row in features if row.date >= window.start]
 
 

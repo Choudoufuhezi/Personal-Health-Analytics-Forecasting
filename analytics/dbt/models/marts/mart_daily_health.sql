@@ -34,9 +34,13 @@ select
     coalesce(nutrition.nutrition_logging_status, 'missing') as nutrition_logging_status,
     nutrition.meal_record_ids,
     nutrition.energy_intake_kcal is null as missing_intake,
-    nutrition.energy_intake_kcal
-        - coalesce(activity.energy_expenditure_kcal, nutrition.reported_expenditure_kcal)
-        as energy_balance_kcal,
+    -- A logged portion is useful even when a full-day comparison is premature.
+    case
+        when nutrition.nutrition_logging_status = 'complete'
+            and calendar.date < (transaction_timestamp() at time zone profile.timezone)::date
+        then nutrition.energy_intake_kcal
+            - coalesce(activity.energy_expenditure_kcal, nutrition.reported_expenditure_kcal)
+    end as energy_balance_kcal,
     activity.activity_source,
     activity.activity_source_id,
     activity.activity_record_id,
@@ -53,6 +57,7 @@ select
     activity.activity_record_id is null as missing_activity,
     sleep.sleep_hours is null as missing_sleep
 from {{ ref('int_date_spine') }} as calendar
+left join {{ source('app', 'user_profiles') }} as profile using (user_id)
 left join {{ ref('int_daily_body') }} as body using (user_id, date)
 left join {{ ref('int_daily_activity') }} as activity using (user_id, date)
 left join {{ ref('int_daily_nutrition') }} as nutrition using (user_id, date)

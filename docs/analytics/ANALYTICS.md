@@ -77,7 +77,7 @@ A fully observed metric has an empty gap list and a longest gap of zero. A wholl
 The daily response adds three fields for each of `intake`, `expenditure`, `balance` (kcal), `steps`, `sleep` (hours) and `active_minutes`.
 
 - `_ma_7d` averages available values from the selected date and the six preceding calendar days. An empty window returns null. An observed zero counts.
-- `_observations_7d` counts observed days in that window, including dates before the requested display range. Balance requires both intake and expenditure on the same day. A single logged meal can count as an intake day even if other meals were omitted.
+- `_observations_7d` counts observed days in that window, including dates before the requested display range. Balance requires complete intake and recorded expenditure on a day that has ended in the profile time zone. A single logged meal can count as an intake day even if other meals were omitted.
 - `_lag_1d` gives the previous calendar day's value, including null for a gap.
 
 For example, paired differences of -300 and 0 yield a balance average of -150 kcal/day with two paired days. Unpaired dates may still contribute to the two separate energy averages. A plotted average on a gap day is a summary of earlier observations.
@@ -103,8 +103,8 @@ For energy and each macro, sum the database-generated portion amounts before rou
 
 The daily response includes nutrition_record_id for the current daily report (including expenditure-only reports) and meal_record_ids for the meal revisions used. nutrition_source is meals for meal-based intake, mixed when meals fill gaps in explicit intake, or the daily source key when the report supplies all known values. A meal-only day retains its revision IDs even if all daily sums are unknown.
 
-- **Daily** - energy_balance_kcal equals energy_intake_kcal minus energy_expenditure_kcal. An absent operand yields null. The selected activity total wins over a manually reported total. expenditure_origin is activity, nutrition or null.
-- **Weekly** - avg_energy_kcal and energy_days still describe expenditure. avg_energy_intake_kcal, avg_protein_g, avg_carbohydrate_g and avg_fat_g use their own observed days. avg_energy_balance_kcal averages only paired daily differences. Its denominator is balance_days. Subtracting two averages with different coverage would give a different answer.
+- **Daily** - energy_balance_kcal equals energy_intake_kcal minus energy_expenditure_kcal. An absent operand, a partial or unknown intake log, or a date on or after today in the profile time zone yields null. Complete intake comes from an explicit whole-day calorie value or confirmation of the current set of meal revisions. The selected activity total wins over a manually reported total. expenditure_origin is activity, nutrition or null.
+- **Weekly** - avg_energy_kcal and energy_days still describe expenditure. avg_energy_intake_kcal, avg_protein_g, avg_carbohydrate_g and avg_fat_g use their own observed days. avg_energy_balance_kcal averages only eligible daily differences. Its denominator is balance_days. Subtracting two averages with different coverage would give a different answer.
 - **Quality** - intake, protein, carbohydrate, fat and balance join the existing five metrics. Zero counts toward coverage. Missing values never count.
 
 ## Verification
