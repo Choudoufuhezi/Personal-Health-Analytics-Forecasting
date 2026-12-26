@@ -186,6 +186,14 @@ body:has(.meal-dialog[open]) {
   display: grid;
   gap: 12px;
 }
+.food-row .meal-notice {
+  display: grid;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.food-row .meal-notice button {
+  justify-self: start;
+}
 .food-row p {
   margin: 0;
 }

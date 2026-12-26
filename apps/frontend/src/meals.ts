@@ -12,10 +12,26 @@ export interface Estimate {
 export type Match = { fdc_id: number; food_name: string }
 export const metrics = ['energy_kcal', 'protein_g', 'carbohydrate_g', 'fat_g'] as const
 export type Metric = (typeof metrics)[number]
-export type Item = Match & {
+type Source = 'ai_estimated' | 'usda' | 'manual'
+type NutritionReview = {
+  provider: string
+  model: string
+  estimated_at: string
+  assumptions: string
+  confirmed: true
+}
+export type NutritionDraft = Omit<NutritionReview, 'confirmed' | 'assumptions'> & {
+  food_name: string
+  estimate: Record<`${Metric}_100g`, number> & { assumptions: string }
+}
+export type Item = {
+  food_name: string
+  fdc_id: number | null
+  nutrition_source: Source
+  ai_nutrition?: NutritionReview | null
   confirmed_weight_g: string
   suggestion_index: number | null
-  retrieved_at: string
+  retrieved_at: string | null
 } & Record<`${Metric}_100g`, string | null>
 
 export interface Receipt {
@@ -25,7 +41,24 @@ export interface Receipt {
   consumed_at: string
   zone: string
   totals: Record<Metric, string | null>
-  items: { food_name: string; confirmed_weight_g: string }[]
+  items: Pick<Item, 'food_name' | 'confirmed_weight_g' | 'nutrition_source'>[]
+}
+
+export function confirmEstimate(draft: NutritionDraft, grams: string, index?: number): Item {
+  const { food_name, estimate, ...origin } = draft
+  return {
+    food_name,
+    confirmed_weight_g: grams,
+    suggestion_index: index ?? null,
+    nutrition_source: 'ai_estimated',
+    ai_nutrition: { ...origin, assumptions: estimate.assumptions, confirmed: true },
+    fdc_id: null,
+    retrieved_at: null,
+    energy_kcal_100g: String(estimate.energy_kcal_100g),
+    protein_g_100g: String(estimate.protein_g_100g),
+    carbohydrate_g_100g: String(estimate.carbohydrate_g_100g),
+    fat_g_100g: String(estimate.fat_g_100g),
+  }
 }
 
 export function gramsValid(text: string) {

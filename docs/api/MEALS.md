@@ -47,12 +47,13 @@ The local day is 2025-01-01. The meal provides 180 kcal and 12 g of protein. Fat
 
 ## Photo analysis
 
-Use the same browser host for Google login and API calls. All four routes require the owner session and dataset=personal. Demo never calls external providers. Configure the [vision service and USDA key](../integrations/MEAL_PREVIEW.md) in the root .env and recreate the API after changes. In containers, loopback points to the API container itself. Custom external endpoints require HTTPS.
+Use the same browser host for Google login and API calls. All five routes require the owner session and dataset=personal. Demo never calls external providers. Configure the [vision service and USDA key](../integrations/MEAL_PREVIEW.md) in the root .env and recreate the API after changes. In containers, loopback points to the API container itself. Custom external endpoints require HTTPS.
 
 | Request under /api/v1/meals | Input | Result |
 | --- | --- | --- |
 | GET /vision?dataset=personal | None | Configured provider, destination and model. Show these before asking for consent. |
 | POST /analyze?dataset=personal&consent=vision | Raw image/jpeg or image/png bytes | An estimation object ready for the meal API. No USDA lookup. |
+| POST /foods/estimate?dataset=personal&consent=nutrition | {"query":"cooked bean curd skin"} | Text-only draft with provider, model, estimated_at, food_name and estimate (per 100 g plus assumptions). |
 | POST /foods/search?dataset=personal&consent=usda | {"query":"cream"} | Up to five SR Legacy matches with fdc_id and food_name. |
 | POST /foods/preview?dataset=personal&consent=usda | {"fdc_id":168878,"confirmed_weight_g":150,"suggestion_index":0} | Selected food snapshot in item plus computed amounts. The ID illustrates cooked rice. |
 
@@ -71,5 +72,9 @@ const estimation = await response.json()
 The API accepts a still image up to 10,000,000 bytes and 25 megapixels. It removes metadata, corrects orientation and scales to a maximum side of 1536 pixels in memory. Visible content goes to the configured provider. Review its terms and costs. The API does not save a photo or meal during preview.
 
 Review estimation.analysis.items. If alternatives are present, show each food and its own gram range and request a choice. Ask separately before sending approved food terms and IDs to USDA. Only the selected ID goes to the detail service. Grams and zero-based suggestion_index stay local. Omit suggestion_index for manual additions. The preview returns exact decimal strings or nulls. Use the returned item objects and the original estimation in the [confirmed POST](#example) only after review. The [dashboard](../development/DASHBOARD.md#log-a-meal) proxy exposes these preview paths plus GET and POST on /api/v1/meals.
+
+When no USDA option fits, request an estimate explicitly. Only the reviewed description goes to the configured vision provider. The estimate does not save a record. Show the assumptions and four nutrient values before acceptance. For an accepted portion, submit the four per-100-g values with confirmed_weight_g, nutrition_source=ai_estimated and ai_nutrition containing provider, model, estimated_at, assumptions and confirmed=true. Leave fdc_id and retrieved_at null. Keep the original photo suggestion_index when applicable. This is a user assertion, not independent verification of the figures.
+
+Migration 0007 derives nutrition_source independently for each portion (usda for an FDC ID, ai_estimated for confirmed model nutrition, manual otherwise). Older rows retain their values. The meal-level estimation still describes photo recognition only. staging.int_daily_meals counts AI portions in ai_estimated_items. They contribute to totals like other reviewed items. Daily overrides continue to take precedence.
 
 Missing login returns 401. Oversize uploads return 413, unsupported types 415, and missing consent, invalid input or unreadable images 422. Rate limiting returns 429. Upstream rejection or malformed output returns 502, missing vision configuration 503 and timeouts 504. No automatic retry or fallback occurs.

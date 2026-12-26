@@ -3,6 +3,9 @@ import { Check, Pencil, Search, Trash2 } from 'lucide-react'
 import { number } from './health'
 import {
   amount,
+  confirmEstimate,
+  type NutritionDraft,
+  type Vision,
   gramsValid,
   mealRequest,
   message,
@@ -16,13 +19,14 @@ import {
 export type FoodRow = { id: string; index?: number; suggestion?: Suggestion; item?: Item }
 
 interface Props {
+  vision?: Vision
   row: FoodRow
   position: number
   update: (item?: Item) => void
   remove: () => void
 }
 
-export function FoodReview({ row, position, update, remove }: Props) {
+export function FoodReview({ row, vision, position, update, remove }: Props) {
   const { suggestion, item } = row
   const options = suggestion ? [suggestion, ...suggestion.alternatives] : []
   const initial = options.length === 1 ? suggestion : undefined
@@ -31,12 +35,16 @@ export function FoodReview({ row, position, update, remove }: Props) {
   const [grams, setGrams] = useState('')
   const [matches, setMatches] = useState<Match[]>()
   const [selected, setSelected] = useState<Match>()
+  const [searched, setSearched] = useState(false)
+  const [draft, setDraft] = useState<NutritionDraft>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const controller = useRef<AbortController | null>(null)
   useEffect(() => () => controller.current?.abort(), [])
 
   function changeFood(term: string, option?: Candidate) {
+    setDraft(undefined)
+    setSearched(false)
     setQuery(term)
     setChoice(option)
     setMatches(undefined)
@@ -45,13 +53,22 @@ export function FoodReview({ row, position, update, remove }: Props) {
     setError('')
   }
 
-  async function lookup(match?: Match) {
+  async function lookup(match?: Match | 'ai') {
     const request = new AbortController()
     controller.current = request
     setBusy(true)
     setError('')
     try {
-      if (!match) {
+      if (match === 'ai') {
+        setSelected(undefined)
+        const result = await mealRequest<NutritionDraft>('/foods/estimate?consent=nutrition', {
+          ...post({ query: query.trim() }),
+          signal: request.signal,
+        })
+        setDraft(result)
+      } else if (!match) {
+        setDraft(undefined)
+        setSearched(true)
         const results = await mealRequest<Match[]>('/foods/search?consent=usda', {
           ...post({ query: query.trim() }),
           signal: request.signal,
@@ -81,6 +98,8 @@ export function FoodReview({ row, position, update, remove }: Props) {
             <button
               aria-label={'Change food ' + position}
               onClick={() => {
+                setDraft(undefined)
+                setSearched(false)
                 update()
                 setSelected(undefined)
                 setMatches(undefined)
@@ -108,6 +127,7 @@ export function FoodReview({ row, position, update, remove }: Props) {
               onChange={(e) => update({ ...item, confirmed_weight_g: e.target.value })}
             />
           </label>
+          <small>{item.ai_nutrition ? 'AI estimate' : 'USDA'}</small>
           <strong>{number(amount([item], 'energy_kcal'))} kcal</strong>
           {!gramsValid(item.confirmed_weight_g) && (
             <p role="alert">Enter 0.01–10,000 g, up to two decimals.</p>
@@ -162,7 +182,11 @@ export function FoodReview({ row, position, update, remove }: Props) {
                 USDA match
                 <select
                   value={selected?.fdc_id ?? ''}
-                  onChange={(e) => setSelected(matches.find((m) => m.fdc_id === Number(e.target.value)))}
+                  onChange={(e) => {
+                    setDraft(undefined)
+                    setError('')
+                    setSelected(matches.find((m) => m.fdc_id === Number(e.target.value)))
+                  }}
                 >
                   <option value="">Choose a match</option>
                   {matches.map((m) => (
@@ -180,12 +204,34 @@ export function FoodReview({ row, position, update, remove }: Props) {
               Estimated portion · {choice.low_g}–{choice.high_g} g
             </p>
           )}
-          {selected && (
+          {searched && vision && !draft && (
+            <div className="meal-notice">
+              <strong>No suitable USDA match?</strong>
+              <p>Send only the food name above to {vision.provider} ({vision.model}) at {vision.destination}.
+                Include how it was prepared. No photo is sent for this estimate.</p>
+              <button type="button" className="meal-secondary" onClick={() => void lookup('ai')}>
+                Estimate with AI
+              </button>
+            </div>
+          )}
+          {draft && (
+            <div className="meal-notice" role="status">
+              <strong>AI estimate for {draft.food_name} per 100 g</strong>
+              <p>{draft.estimate.energy_kcal_100g} kcal ? {draft.estimate.protein_g_100g} g protein ?{' '}
+                {draft.estimate.carbohydrate_g_100g} g carbs ? {draft.estimate.fat_g_100g} g fat</p>
+              <p>{draft.estimate.assumptions}</p>
+              <p>Unverified. Check the preparation and portion before accepting.</p>
+              <button type="button" onClick={() => setDraft(undefined)}>Discard estimate</button>
+            </div>
+          )}
+          {(selected || draft) && (
             <form
               className="food-search"
               onSubmit={(e) => {
                 e.preventDefault()
-                if (gramsValid(grams)) void lookup(selected)
+                if (!gramsValid(grams)) return
+                if (draft) update(confirmEstimate(draft, grams, row.index))
+                else if (selected) void lookup(selected)
               }}
             >
               <label>
@@ -203,9 +249,12 @@ export function FoodReview({ row, position, update, remove }: Props) {
                 />
               </label>
               <button className="primary" disabled={!gramsValid(grams)}>
-                Preview portion
+                {draft ? 'Accept AI estimate' : 'Preview portion'}
               </button>
             </form>
+          )}
+          {draft && gramsValid(grams) && (
+            <p>Estimated portion: {number(draft.estimate.energy_kcal_100g * Number(grams) / 100)} kcal</p>
           )}
           {busy && <p role="status">Looking up food…</p>}
           {error && <p role="alert">{error}</p>}

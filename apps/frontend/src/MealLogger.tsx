@@ -314,6 +314,7 @@ function MealDialog({ close, saved }: { close: () => void; saved: (receipt: Rece
               key={row.id}
               position={index + 1}
               row={row}
+              vision={vision.data}
               remove={() => setRows((current) => current.filter((r) => r.id !== row.id))}
               update={(item) =>
                 setRows((current) => current.map((r) => (r.id === row.id ? { ...r, item } : r)))
@@ -331,6 +332,9 @@ function MealDialog({ close, saved }: { close: () => void; saved: (receipt: Rece
             <Plus size={17} />
             {reviewing ? 'Add food' : 'Search food without a photo'}
           </button>
+          {items.some((i) => i.nutrition_source === 'ai_estimated') && (
+            <p className="meal-notice">Totals include unverified AI nutrition estimates.</p>
+          )}
           {items.length > 0 && items.length < rows.length && <p>Subtotal for reviewed foods only</p>}
           {items.length > 0 && (
             <div className="meal-totals" aria-live="polite">
@@ -418,7 +422,11 @@ export function MealLogger() {
                 })}
                 <p>
                   {r.items
-                    .map((i) => i.food_name + ' (' + Number(i.confirmed_weight_g) + ' g)')
+                    .map((i) => {
+                      const source = i.nutrition_source === 'ai_estimated' ? 'AI estimate'
+                        : i.nutrition_source === 'usda' ? 'USDA' : 'Manual'
+                      return i.food_name + ' (' + Number(i.confirmed_weight_g) + ' g, ' + source + ')'
+                    })
                     .join(', ')}
                 </p>
               </div>

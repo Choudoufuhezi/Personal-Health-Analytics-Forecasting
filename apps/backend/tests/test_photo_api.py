@@ -16,6 +16,7 @@ BASE = "/api/v1/meals"
 PHOTO = BASE + "/analyze?dataset=personal&consent=vision"
 SEARCH = BASE + "/foods/search?dataset=personal&consent=usda"
 PREVIEW = BASE + "/foods/preview?dataset=personal&consent=usda"
+ESTIMATE = BASE + "/foods/estimate?dataset=personal&consent=nutrition"
 VISION = BASE + "/vision?dataset=personal"
 PNG = {"Content-Type": "image/png"}
 
@@ -49,13 +50,13 @@ def mock_services(monkeypatch, handle):
 
 async def test_owner_required(client):
     assert (await client.get(VISION)).status_code == 401
-    for url in (PHOTO, SEARCH, PREVIEW):
+    for url in (PHOTO, SEARCH, PREVIEW, ESTIMATE):
         assert (await client.post(url)).status_code == 401
 
 
 async def test_permissions_and_upload_validation(owner, photo, monkeypatch):
     mock_services(monkeypatch, lambda req: pytest.fail("no provider calls expected"))
-    for url in (PHOTO, SEARCH, PREVIEW):
+    for url in (PHOTO, SEARCH, PREVIEW, ESTIMATE):
         assert (await owner.post(url.split("&")[0])).status_code == 422
         assert (await owner.post(url.replace("personal", "demo"))).status_code == 422
     assert (await owner.post(PHOTO, headers={"Origin": "https://example.org"})).status_code == 403
@@ -156,3 +157,91 @@ async def test_provider_errors_are_private(owner, photo, monkeypatch, status, ex
     ]:
         assert response.status_code == expected
         assert "sensitive" not in response.text and "fake-" not in response.text
+
+
+@pytest.mark.parametrize("provider", ["gemini", "openai_compatible"])
+async def test_estimate_review_and_save(owner, db, monkeypatch, provider):
+    monkeypatch.setenv("VISION_PROVIDER", provider)
+    monkeypatch.setenv("VISION_BASE_URL", "http://localhost:11434/v1")
+    query = "cooked bean curd skin"
+    estimate = dict(
+        energy_kcal_100g=160,
+        protein_g_100g=12,
+        carbohydrate_g_100g=10,
+        fat_g_100g=8,
+        assumptions="Rehydrated, no added oil",
+    )
+
+    def handle(request):
+        body = json.loads(request.content)
+        assert query in request.content.decode()
+        assert "inlineData" not in body and b"image_url" not in request.content
+        answer = json.dumps(estimate)
+        if provider == "gemini":
+            assert len(body["contents"][0]["parts"]) == 1
+            return httpx.Response(
+                200,
+                json={
+                    "candidates": [
+                        {"finishReason": "STOP", "content": {"parts": [{"text": answer}]}}
+                    ]
+                },
+            )
+        return httpx.Response(
+            200, json={"choices": [{"finish_reason": "stop", "message": {"content": answer}}]}
+        )
+
+    mock_services(monkeypatch, handle)
+    count = text("SELECT count(*) FROM app.meals")
+    before = db.scalar(count)
+    response = await owner.post(ESTIMATE, json={"query": query})
+    assert response.status_code == 200, response.text
+    draft = response.json()
+    assert draft["provider"] == provider
+    assert db.scalar(count) == before
+    nutrients = draft.pop("estimate")
+    name = draft.pop("food_name")
+    review = dict(draft, assumptions=nutrients.pop("assumptions"), confirmed=False)
+    item = dict(
+        nutrients,
+        food_name=name,
+        confirmed_weight_g=50,
+        ai_nutrition=review,
+        nutrition_source="ai_estimated",
+    )
+    meal = dict(
+        consumed_at="2026-02-02T18:00:00Z",
+        zone="UTC",
+        meal_type="dinner",
+        items=[
+            item,
+            dict(
+                food_name="Rice",
+                confirmed_weight_g=100,
+                energy_kcal_100g=120,
+                fdc_id=10,
+                retrieved_at="2026-02-02T18:00:00Z",
+            ),
+        ],
+    )
+    url = BASE + "?dataset=demo"
+    assert (await owner.post(url, json=meal)).status_code == 422
+    review["confirmed"] = True
+    item["fdc_id"] = 20
+    item["retrieved_at"] = draft["estimated_at"]
+    assert (await owner.post(url, json=meal)).status_code == 422
+    del item["fdc_id"], item["retrieved_at"]
+    saved = await owner.post(url, json=meal)
+    assert saved.status_code == 201, saved.text
+    result = saved.json()
+    assert result["totals"]["energy_kcal"] == "200.00"
+    assert [i["nutrition_source"] for i in result["items"]] == ["ai_estimated", "usda"]
+    assert result["items"][0]["ai_nutrition"]["provider"] == provider
+    assert (
+        db.scalar(
+            text("select ai_estimated_items from staging.int_daily_meals where date='2026-02-02'")
+        )
+        == 1
+    )
+    estimate["protein_g_100g"] = 99
+    assert (await owner.post(ESTIMATE, json={"query": query})).status_code == 502

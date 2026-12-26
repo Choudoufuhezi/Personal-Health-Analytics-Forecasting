@@ -24,7 +24,7 @@ from app.seed import seed_demo
 
 
 def test_migration(db):
-    assert db.scalar(text("SELECT version_num FROM alembic_version")) == "0006"
+    assert db.scalar(text("SELECT version_num FROM alembic_version")) == "0007"
     for name in ("app.meals", "app.meal_items", "raw.ai_estimations"):
         assert db.scalar(text("SELECT to_regclass(:name)"), {"name": name})
     assert db.scalar(text("SELECT to_regclass('app.google_sync_state')"))

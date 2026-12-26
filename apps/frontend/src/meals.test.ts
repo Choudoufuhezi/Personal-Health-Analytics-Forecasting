@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { amount, gramsValid, localTime, photoProblem, type Item } from './meals'
+import { amount, confirmEstimate, gramsValid, localTime, photoProblem, type Item } from './meals'
 
 const food: Item = {
+  nutrition_source: 'usda',
   fdc_id: 1,
   food_name: 'Sample',
   confirmed_weight_g: '50.00',
@@ -13,6 +14,18 @@ const food: Item = {
   fat_g_100g: '4',
 }
 describe('meal review', () => {
+  it('scales an approved estimate alongside USDA without assigning it an FDC ID', () => {
+    const fallback = confirmEstimate({
+      food_name: 'Cooked tofu skin', provider: 'gemini', model: 'test',
+      estimated_at: '2026-01-01T00:00:00Z',
+      estimate: { energy_kcal_100g: 160, protein_g_100g: 12, carbohydrate_g_100g: 10,
+        fat_g_100g: 8, assumptions: 'Rehydrated' },
+    }, '50', 0)
+    expect(fallback.ai_nutrition?.confirmed).toBe(true)
+    expect(fallback.fdc_id).toBeNull()
+    expect(fallback.suggestion_index).toBe(0)
+    expect(amount([food, fallback], 'energy_kcal')).toBe(180)
+  })
   it('updates the preview from reviewed portions and distinguishes zero from unknown', () => {
     const foods = [food, { ...food, confirmed_weight_g: '25', carbohydrate_g_100g: '1' }]
     expect(amount(foods, 'energy_kcal')).toBe(150)

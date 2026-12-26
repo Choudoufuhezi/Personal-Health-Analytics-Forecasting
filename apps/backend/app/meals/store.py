@@ -137,13 +137,23 @@ def write_snapshot(store: MeasurementStore, rid: UUID, data: Meal) -> None:
         text("""
         INSERT INTO app.meal_items
             (user_id, record_id, position, food_name, confirmed_weight_g,
-             fdc_id, retrieved_at, suggestion_index, energy_kcal_100g,
+             ai_nutrition, fdc_id, retrieved_at, suggestion_index, energy_kcal_100g,
              protein_g_100g, carbohydrate_g_100g, fat_g_100g)
         VALUES (:owner, :rid, :position, :food_name, :confirmed_weight_g,
-                :fdc_id, :retrieved_at, :suggestion_index, :energy_kcal_100g,
+                :ai_nutrition, :fdc_id, :retrieved_at, :suggestion_index, :energy_kcal_100g,
                 :protein_g_100g, :carbohydrate_g_100g, :fat_g_100g)
-    """),
-        [dict(keys, position=i, **item.model_dump()) for i, item in enumerate(data.items, 1)],
+    """).bindparams(bindparam("ai_nutrition", type_=JSONB(none_as_null=True))),
+        [
+            dict(
+                keys,
+                position=i,
+                ai_nutrition=item.ai_nutrition.model_dump(mode="json")
+                if item.ai_nutrition
+                else None,
+                **item.model_dump(exclude={"ai_nutrition"}),
+            )
+            for i, item in enumerate(data.items, 1)
+        ],
     )
 
 

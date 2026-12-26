@@ -1,5 +1,11 @@
 # Development progress
 
+## Meal logging - optional AI nutrition fallback
+
+When USDA results are unsuitable, request a text-only estimate and accept the portion explicitly. Migration 0007 separates per-item nutrition sources from photo recognition. The daily meals view counts AI items. See [meal API](../api/MEALS.md).
+
+174 backend and 20 frontend tests passed. A 375px browser check used simulated provider and account responses for the unmatched tofu skin workflow. No live provider request or personal meal was used.
+
 ## Milestone 2.3.5 - Weight-change regression and visual preview
 
 [OLS and Ridge](../analytics/REGRESSION.md) fit separate change targets and report diagnostics. Demo > Trajectory displays projections, historical error bands and three scales. Signed-in Personal previews show training shortfalls and omit error bands. The seven-model event-time comparison uses synthetic observations. Forecast persistence and validated interval coverage remain pending.

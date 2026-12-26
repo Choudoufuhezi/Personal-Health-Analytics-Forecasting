@@ -18,6 +18,7 @@ from app.meal_providers import MAX_PHOTO_BYTES, food_details, portion, prepare_p
 from app.meals.models import Amounts, Estimation, Input, MealItem
 from app.vision.base import VisionProvider
 from app.vision.factory import ConfigurationError, get_vision_provider
+from app.vision.schemas import NutritionEstimate
 
 
 def require_owner(request: Request, dataset: Literal["personal"]) -> None:
@@ -38,6 +39,14 @@ class Destination(BaseModel):
 
 class SearchInput(Input):
     query: str = Field(min_length=1, max_length=120)
+
+
+class NutritionDraft(BaseModel):
+    provider: str
+    model: str
+    estimated_at: datetime
+    food_name: str
+    estimate: NutritionEstimate
 
 
 class Match(BaseModel):
@@ -136,6 +145,20 @@ async def analyze_photo(request: Request, consent: Literal["vision"]) -> Estimat
 
 def usda_client() -> httpx.Client:
     return httpx.Client(timeout=20, params={"api_key": os.getenv("FDC_API_KEY") or "DEMO_KEY"})
+
+
+@router.post("/foods/estimate")
+def estimate_food(data: SearchInput, consent: Literal["nutrition"]) -> NutritionDraft:
+    """Text only. The caller must review the estimate before saving a portion."""
+    vision = provider()
+    with upstream("Nutrition model"):
+        return NutritionDraft(
+            provider=vision.name,
+            model=vision.model,
+            food_name=data.query,
+            estimate=vision.estimate_nutrition(data.query),
+            estimated_at=datetime.now(UTC),
+        )
 
 
 @router.post("/foods/search")
