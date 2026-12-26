@@ -36,6 +36,16 @@ services:
       init:
         condition: service_completed_successfully
 
+  scheduler:
+    build: ./apps/backend
+    command: ["python", "-m", "app.forecasting.scheduler"]
+    restart: unless-stopped
+    environment:
+      PERSONAL_PASSWORD: ${PERSONAL_PASSWORD}
+    depends_on:
+      dbt:
+        condition: service_completed_successfully
+
   api:
     <<: *app
     env_file:

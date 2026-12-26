@@ -1,5 +1,13 @@
 # Development progress
 
+## Local-time scheduling and committed edits
+
+Revision 0009 adds a Personal scheduler for four models, dashboard change detection and append-only target observations. [Timing and retry rules](../analytics/FORECASTING.md#daily-schedule) cover restarts, profile zones and late data. Automatic provider sync, accuracy summaries and history charts remain open.
+
+## Live forecast persistence
+
+Personal can manually save an eligible Ridge or OLS preview and retrieve the latest 30 runs via the [API](../api/API_CONTRACTS.md). Revision 0008 supports 14-day points and deduplicates retries. Daily snapshots duplicate some local data for reproducibility. Scheduled attempts are separate from this manual archive. Synthetic checks cover access, hidden weight, stale and repeated saves, partial horizons and archived results.
+
 ## Energy balance eligibility
 
 Daily balance, trailing means, weekly summaries and coverage now require complete intake and recorded expenditure on a closed local day. Logged intake retains partial totals. See [energy balance](../analytics/ANALYTICS.md#nutrition-and-energy-balance).

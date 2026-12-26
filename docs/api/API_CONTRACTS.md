@@ -64,6 +64,16 @@ See [body measurements and CSV](BODY_MEASUREMENTS.md) for the seven additional o
 
 Supply dataset=demo, end=YYYY-MM-DD (inclusive history end) and optionally model=ridge or model=ols. The origin is end plus one local day. A date outside Demo history returns 422. For dataset=personal, sign in (401 otherwise). Omit end for a live preview through yesterday in the profile time zone. Earlier dates use revisions available at the following local midnight. Personal returns null error radii. A hidden weight profile returns 403. The response has origin, baseline_date, baseline_kg, model, penalty and points for 7, 14, 30 and 90 days. Each point includes horizon_days, target_date, pairs, missing_pairs, predicted_kg, change_kg, calibration_count, radius_kg, rank, condition, residual_rmse_kg and standardized coefficients. Missing evidence yields a reason and null projections. See [assumptions and limitations](../analytics/REGRESSION.md).
 
+### GET and POST /api/v1/analytics/weight-forecasts?dataset=personal
+
+A live Personal preview with at least one estimate includes a non-null `save_key`. POST JSON with only `model` (ridge or ols) and that `save_key`. The server rebuilds the live preview at transaction start and returns 409 if it no longer matches. Refresh before retrying. No client-supplied weights or cutoffs are accepted. Success returns 200 with id, cutoff_at, zone, model_version and the frozen preview (save_key null). Repeated saves of identical inputs and results return the original record.
+
+GET returns the latest 30 manually saved runs in descending cutoff order. Both methods require an owner session (401), visible weight (403) and dataset=personal (422 for Demo). There is no update or delete route.
+
+### GET /api/v1/analytics/forecast-status?dataset=personal
+
+Requires a signed-in owner. Returns revision, local_date, zone, daily_at and today's scheduled attempts. Each attempt has model_version, cutoff_at, status, reason and horizons (saved point count). An empty array means no visible attempts, including when weight is hidden. The schedule reflects the profile clock. This endpoint never starts jobs. The dashboard compares revision, zone and date every 30 seconds while active and on focus to refresh Personal queries.
+
 ## Missing data and daily reviews
 
 See [the feature and review contracts](../analytics/IMPUTATION.md) for GET /api/v1/analytics/forecast-features and GET or PUT /api/v1/nutrition/{day}/review. The daily response includes nutrition_logging_status.

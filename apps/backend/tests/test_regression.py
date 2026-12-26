@@ -146,3 +146,63 @@ async def test_personal_preview_guards_and_cutoffs(client, db, monkeypatch):
     db.execute(text("update app.user_profiles set hide_weight=true"))
     assert (await client.get(path)).status_code == 403
     assert len(requests) == 2
+
+
+@pytest.mark.anyio
+async def test_archive_live_preview(client, db, monkeypatch):
+    from sqlalchemy import text
+
+    from app import analytics, main
+    from app.forecasting.models import Snapshot
+
+    url = "/api/v1/analytics/weight-forecasts?dataset=personal"
+    live = "/api/v1/analytics/weight-preview?dataset=personal"
+    assert (await client.post(url)).status_code == 401
+    assert (await client.get(url)).status_code == 401
+    assert (await client.get(url.replace("personal", "demo"))).status_code == 422
+    monkeypatch.setattr(main, "session_owner", lambda request: "fictional")
+    monkeypatch.setattr(analytics, "check_identity", lambda conn, dataset: None)
+    db.execute(text("update app.user_profiles set hide_weight=false"))
+    ids = db.scalars(text("select record_id from app.body_measurements")).all()
+    days = history("none")
+    length = len(days)
+
+    def fictional(conn, dataset, request):
+        rows = tuple(
+            day.model_copy(
+                update={
+                    "date": request.origin - timedelta(days=length - i),
+                    "weight_record_ids": (ids[i % len(ids)],) if day.weight_record_ids else (),
+                }
+            )
+            for i, day in enumerate(days[:length])
+        )
+        return Snapshot(request=request, days=rows)
+
+    monkeypatch.setattr(analytics, "load_snapshot", fictional)
+    assert (await client.get(live + "&end=2020-01-01")).json()["save_key"] is None
+    original = (await client.get(live)).json()
+    body = {"model": "ridge", "save_key": original["save_key"]}
+    assert (await client.post(url, json={**body, "model": "ols"})).status_code == 409
+    response = await client.post(url, json=body)
+    assert response.status_code == 200
+    saved = response.json()
+    assert saved["preview"] == {**original, "save_key": None}
+    assert (await client.post(url, json=body)).json() == saved
+    assert db.scalar(text("select count(*) from forecasting.forecast_points")) == 4
+    assert db.scalar(text("select count(*) from forecasting.forecast_inputs")) > 0
+    length = 130
+    assert (await client.post(url, json=body)).status_code == 409
+    partial = (await client.get(live)).json()
+    assert partial["points"][-1]["reason"]
+    body["save_key"] = partial["save_key"]
+    other = await client.post(url, json=body)
+    assert other.status_code == 200 and other.json()["id"] != saved["id"]
+    assert db.scalar(text("select count(*) from forecasting.forecast_points")) < 8
+    assert saved in (await client.get(url)).json()
+    length = 0
+    assert (await client.get(live)).json()["save_key"] is None
+    assert (await client.post(url, json=body)).status_code == 409
+    db.execute(text("update app.user_profiles set hide_weight=true"))
+    assert (await client.get(url)).status_code == 403
+    assert (await client.post(url, json=body)).status_code == 403

@@ -56,6 +56,8 @@ erDiagram
         uuid user_id FK
         text provider
         text model
+        jsonb specification
+        text zone
         text model_version
         jsonb analysis
     }
@@ -124,6 +126,12 @@ A source record describes **one revision of one event**. An upsert has exactly o
 
 ```mermaid
 erDiagram
+    users ||--o| changes : signals
+    changes {
+        uuid user_id PK,FK
+        bigint revision
+        bigint weight_revision
+    }
     users ||--o{ forecast_runs : owns
     forecast_runs ||--o{ forecast_inputs : uses
     body_measurements ||--o{ forecast_inputs : supplies

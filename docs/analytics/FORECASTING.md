@@ -54,6 +54,16 @@ Supply a versioned `ModelSpec` with parameters and assumptions. Implement `predi
 
 The runner generates local target dates in request order and rejects missing or extra horizons and invalid weights. Invalid model output is a programming error. A valid run has either a ready outcome with points or an insufficient outcome with a reason. No uncertainty bands or ensemble are inferred.
 
-## Remaining work
+## Live forecasts
 
-[Moving average, exponential smoothing and walk-forward evaluation](BACKTESTING.md) now use this interface. The Demo preview fits [direct change regressions](REGRESSION.md) independently per horizon. Saved runs require atomic writes of specifications, provenance and points. Before enabling persistence, add an Alembic migration for 14 days. The current database allows 7, 30, 90 and 180 days. The internal baseline interface requests 7, 14, 30 and 90 days and reserves 180 for later evaluation. No database constraints change in this milestone.
+[Moving average, exponential smoothing and walk-forward evaluation](BACKTESTING.md) now use this interface. The Demo preview fits [direct change regressions](REGRESSION.md) independently per horizon. Personal supports [manual saves](../api/API_CONTRACTS.md) for live Ridge and OLS projections. A single transaction captures the model specification, time zone, input snapshot, source weight revisions and eligible forecast points. The saved preview retains full precision. Point rows use four decimal places in kg. The database accepts 7, 14, 30 and 90 days plus 180 reserved for later work.
+
+## Daily schedule
+
+The separate [APScheduler process](../../apps/backend/app/forecasting/scheduler.py) checks Personal on startup and every minute. The first check at or after 08:00 in the current IANA profile zone starts today's batch. Docker may have been asleep. Use the real transaction start as the cutoff and skip missed dates. The phone clock and server time zone do not set the schedule. A time zone change affects future checks. Already saved dates stay frozen. Weight hiding pauses generation and target checks.
+
+Moving average, exponential smoothing, OLS and Ridge share one repeatable-read snapshot of data through yesterday. Regressions can save partial horizons. A model with no eligible horizon records an insufficient attempt with a reason. A transaction lock, a unique daily index and atomic writes protect retries. Failures roll back and retry on the next check. Manual saves and scheduled attempts are independent.
+
+The latest dbt views reflect committed changes. Edits refresh the live dashboard but never replace the morning batch. Today's measurement can enter tomorrow's run. Meal totals require complete days for training. Fitbit sync remains manual.
+
+For both manual and scheduled points the worker checks whether each target day closed in the original run zone. It appends the measured daily median or a missing observation. On body revisions and restarts it also revisits prior targets, appending only changed medians or withdrawals. Missing observations do not count as zero. Aggregate accuracy reports and comparison charts remain future work.

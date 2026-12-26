@@ -11,6 +11,7 @@ import {
   Sun,
 } from 'lucide-react'
 import { dateLabel, history, overview, shift, type Dataset } from './health'
+import { ForecastSchedule } from './ForecastSchedule'
 import { GoogleAccount, result } from './GoogleAccount'
 import { DailyLog } from './Tables'
 import { Quality } from './Quality'
@@ -258,6 +259,7 @@ function App() {
       <main className="wrap">
         {dataset === 'personal' ? (
           <GoogleAccount key={version}>
+            <ForecastSchedule visible={tab === 'Trajectory'} />
             {tab === 'Overview' && <MealLogger />}
             <Dashboard dataset={dataset} tab={tab} />
           </GoogleAccount>

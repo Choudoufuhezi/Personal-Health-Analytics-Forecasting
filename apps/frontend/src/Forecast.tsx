@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import {
   Area, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts'
@@ -109,10 +109,43 @@ export default function Forecast({ rows, dataset, custom = false }: { rows: Row[
       </div>
       {preview && <>
         {counts}
+        {!demo && !custom && preview.save_key &&
+          <SaveForecast key={preview.save_key} saveKey={preview.save_key} model={model}
+            refresh={() => result.refetch()} />}
         <p>{demo ? 'Demo' : 'Personal · Experimental'} · Forecast origin {dateLabel(preview.origin, true)}. Training uses completed days before the origin.
           Dashed lines connect estimates and do not represent daily predictions.</p>
         {available.some((p) => p.radius_kg !== null) && <p>Shading shows the 90th percentile of past absolute errors where at least 30 forecasts could be checked. Future coverage may differ.</p>}
       </>}
     </section>
   )
+}
+
+function SaveForecast({ saveKey, model, refresh }: {
+  saveKey: string
+  model: string
+  refresh: () => void
+}) {
+  const save = useMutation({
+    mutationFn: async () => {
+      const response = await fetch('/api/v1/analytics/weight-forecasts?dataset=personal', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model, save_key: saveKey }),
+      })
+      if (response.status === 409) return 'stale'
+      if (!response.ok) throw new Error('Save failed')
+      return 'saved'
+    },
+  })
+  if (save.data === 'stale') return <div role="status">
+    This forecast has changed. <button onClick={refresh}>Refresh forecast</button>
+  </div>
+  return <div className="flex flex-wrap items-center gap-3 my-4">
+    <button className="primary" disabled={save.isPending || save.isSuccess} onClick={() => save.mutate()}>
+      {save.isPending ? 'Saving...' : save.isSuccess ? 'Forecast saved' : 'Save forecast'}
+    </button>
+    <small role="status">{save.isError ? 'Could not save. Check your sign-in and retry.'
+      : save.isSuccess ? 'Saved to Personal for later comparison.'
+      : 'Keep the available predictions and their inputs for later comparison.'}</small>
+  </div>
 }

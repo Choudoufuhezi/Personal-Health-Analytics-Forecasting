@@ -177,7 +177,7 @@ The four tables below are append-only. Each run targets the daily median of meas
 
 ### forecasting.forecast_runs
 
-One attempt for one weight model and forecast origin. Index `(user_id, cutoff_at)`.
+One attempt for one weight model and forecast origin. Revision 0008 adds a unique index on the owner and specification's save_key for live runs. Identical inputs, model, origin, zone and output reuse the first saved cutoff. A changed snapshot creates a new run. The JSON includes observed daily inputs and the full preview, including reasons for unavailable horizons. Only eligible horizons get point rows. Index `(user_id, cutoff_at)`.
 
 | Field | Type | Meaning and checks |
 | --- | --- | --- |
@@ -188,6 +188,12 @@ One attempt for one weight model and forecast origin. Index `(user_id, cutoff_at
 | status | text | ready or insufficient |
 | specification | jsonb | Versioned parameters, requested horizons, feature values, daily aggregation version, assumptions, quality summary and limitations |
 | reason | text? | Required for insufficient data, otherwise null |
+
+Revision 0009 indexes live scheduled attempts uniquely by owner, local ISO date (`specification.scheduled_on`) and model version. Scheduled runs omit the manual save key. They record insufficient data explicitly and retain the first cutoff for each scheduled model, even when an input changes later.
+
+### forecasting.changes
+
+One mutable signal per owner. The primary key `user_id` references app.users. Database triggers advance `revision` (bigint) on source record inserts including tombstones, meal review inserts and profile time zone or weight visibility updates. Body revisions also advance `weight_revision` (bigint). A missing row means both counters are zero. The counters roll back with the write and contain no readings. Consumers compare versions, so a bulk import can trigger one refresh.
 
 ### forecasting.forecast_inputs
 
@@ -200,7 +206,7 @@ One prediction per horizon per ready run. Unique `(user_id, run_id, horizon_days
 | Field | Type | Meaning and checks |
 | --- | --- | --- |
 | run_id | uuid | References forecasting.forecast_runs |
-| horizon_days | integer | One of 7, 30, 90, 180, subject to eligibility |
+| horizon_days | integer | One of 7, 14, 30, 90, 180, subject to eligibility |
 | target_date | date | Local cutoff date plus horizon_days |
 | predicted_kg | numeric(9,4) | Positive predicted daily weight |
 | lower_kg, upper_kg | numeric(9,4)? each | Both absent or positive and ordered around predicted_kg |

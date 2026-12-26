@@ -31,6 +31,7 @@ Run the normal Compose startup with --build to apply 0002 and rebuild the views.
 - db uses a private PostgreSQL 17 volume. No host port is published. Each database has its own non-superuser owner. CONNECT is revoked from PUBLIC on both databases.
 - init runs Alembic for demo and personal, creates a local profile in each and seeds only trajectory_demo. Exit code 0 is expected. Existing profiles remain intact. Each demo dataset spans 2025 with deterministic values, random record IDs and real ingestion timestamps. It cannot simulate historical data availability for backtests yet.
 - dbt runs after init and builds and tests both targets before API startup. Its container exits successfully. The views reflect committed edits automatically. See [analytics](../analytics/ANALYTICS.md) for the data flow.
+- scheduler runs the [daily forecast](../analytics/FORECASTING.md#daily-schedule) in the Personal database without provider credentials or exposed ports. Inspect with `docker compose logs --tail 30 scheduler`. Pause with `docker compose stop scheduler` and resume with `docker compose start scheduler`. No browser session is needed. Opening Personal > Trajectory shows the scheduled attempts for today.
 - api serves only the local loopback interface. Any local process with access can read or change a profile. The dataset selector is not authentication. Do not expose it to a LAN or the internet.
 
 ## Commands

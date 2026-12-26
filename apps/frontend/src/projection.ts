@@ -13,6 +13,7 @@ export type Projection = {
 }
 
 export type Preview = {
+  save_key?: string | null
   origin: string
   baseline_date: string | null
   baseline_kg: Reading

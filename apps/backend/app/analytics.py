@@ -3,17 +3,20 @@
 from datetime import date, datetime, time, timedelta
 from enum import StrEnum
 from typing import Annotated, Literal
+from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import AwareDatetime
-from sqlalchemy import select, text
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
+from sqlalchemy import Connection, select, text
 
 from app.analytics_models import BodyTrend, Coverage, DailyHealth, WeeklySummary
 from app.db import Dataset, check_identity, engine
+from app.forecasting import persistence
 from app.forecasting.history import daily_inputs, load_snapshot, model_day, revision_cutoff
-from app.forecasting.models import ForecastRequest
+from app.forecasting.models import ForecastRequest, Snapshot
 from app.forecasting.preview import Preview, preview
+from app.forecasting.schedule import DAILY_AT, Attempt, attempts, read_state
 from app.imputation import Features, build_features
 from app.profiles import local_owner
 from app.schema_v1 import profiles
@@ -169,22 +172,10 @@ def weight_preview(
     with engine(dataset).connect() as conn:
         check_identity(conn, dataset)
         owner = local_owner(conn)
-        profile = conn.execute(select(profiles).where(profiles.c.user_id == owner)).one()
-        if profile.hide_weight:
-            raise HTTPException(403, "Weight is hidden by the profile")
+        zone = weight_zone(conn, owner)
         if dataset == Dataset.personal:
-            zone = ZoneInfo(profile.timezone)
-            now = conn.scalar(text("select transaction_timestamp()")).astimezone(zone)
-            cutoff = now
-            if end is not None and end < now.date() - timedelta(days=1):
-                cutoff = datetime.combine(end + timedelta(days=1), time.min, zone)
-            request = ForecastRequest(
-                cutoff_at=cutoff,
-                zone=profile.timezone,
-                mode="live" if cutoff == now else "backtest",
-            )
-            snapshot = load_snapshot(conn, dataset, request)
-            return preview(snapshot.days, request.origin, model, calibrate=False)
+            _, result = personal_preview(conn, zone, end, model)
+            return result
         if end is None:
             raise HTTPException(422, "Demo requires a history end date")
         rows = daily_inputs(conn, owner, end)
@@ -201,3 +192,78 @@ def weight_preview(
         raise HTTPException(422, "Select a date within demo history")
     days = tuple(model_day(row, ids.get(row.date, ())) for row in build_features(rows, "none"))
     return preview(days, end + timedelta(days=1), model)
+
+
+def weight_zone(conn: Connection, owner: UUID) -> ZoneInfo:
+    profile = conn.execute(select(profiles).where(profiles.c.user_id == owner)).one()
+    if profile.hide_weight:
+        raise HTTPException(403, "Weight is hidden by the profile")
+    return ZoneInfo(profile.timezone)
+
+
+def personal_preview(
+    conn: Connection, zone: ZoneInfo, end: date | None, model: Literal["ols", "ridge"]
+) -> tuple[Snapshot, Preview]:
+    now = conn.scalar(text("select transaction_timestamp()")).astimezone(zone)
+    cutoff = now
+    if end is not None and end < now.date() - timedelta(days=1):
+        cutoff = datetime.combine(end + timedelta(days=1), time.min, zone)
+    request = ForecastRequest(
+        cutoff_at=cutoff, zone=zone.key, mode="live" if cutoff == now else "backtest"
+    )
+    snapshot = load_snapshot(conn, Dataset.personal, request)
+    result = preview(snapshot.days, request.origin, model, calibrate=False)
+    if request.mode == "live" and any(p.predicted_kg is not None for p in result.points):
+        result.save_key = persistence.fingerprint(persistence.specification(snapshot, result))
+    return snapshot, result
+
+
+class SaveForecast(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    model: Literal["ols", "ridge"]
+    save_key: str = Field(pattern="^[0-9a-f]{64}$")
+
+
+@router.post("/weight-forecasts")
+def save_forecast(dataset: Literal["personal"], body: SaveForecast) -> persistence.SavedForecast:
+    with engine(Dataset.personal).begin() as conn:
+        check_identity(conn, Dataset.personal)
+        owner = local_owner(conn)
+        zone = weight_zone(conn, owner)
+        snapshot, result = personal_preview(conn, zone, None, body.model)
+        if not result.save_key or result.save_key != body.save_key:
+            raise HTTPException(409, "Refresh the forecast before saving")
+        return persistence.save(conn, owner, snapshot, result)
+
+
+@router.get("/weight-forecasts")
+def saved_forecasts(dataset: Literal["personal"]) -> list[persistence.SavedForecast]:
+    with engine(Dataset.personal).connect() as conn:
+        check_identity(conn, Dataset.personal)
+        owner = local_owner(conn)
+        weight_zone(conn, owner)
+        return persistence.history(conn, owner, 30)
+
+
+class ForecastStatus(BaseModel):
+    revision: int
+    local_date: date
+    zone: str
+    daily_at: str
+    attempts: list[Attempt]
+
+
+@router.get("/forecast-status")
+def forecast_status(dataset: Literal["personal"]) -> ForecastStatus:
+    """A small change signal, also available when weight charts are hidden."""
+    with engine(Dataset.personal).connect() as conn:
+        check_identity(conn, Dataset.personal)
+        owner = local_owner(conn)
+        state = read_state(conn, owner)
+        return ForecastStatus(
+            revision=state.revision,
+            local_date=state.today,
+            zone=state.timezone,
+            daily_at=DAILY_AT.strftime("%H:%M"),
+            attempts=[] if state.hide_weight else attempts(conn, owner, state.today),
+        )

@@ -7,7 +7,15 @@ import numpy as np
 from pydantic import BaseModel
 
 from app.forecasting.models import ForecastDay, Horizon, Insufficient
-from app.forecasting.regression import MIN_PAIRS, NAMES, Sample, fit, predictors, training
+from app.forecasting.regression import (
+    MIN_PAIRS,
+    NAMES,
+    Sample,
+    WeightRegression,
+    fit,
+    predictors,
+    training,
+)
 
 HORIZONS: tuple[Horizon, ...] = (7, 14, 30, 90)
 
@@ -35,6 +43,7 @@ class Preview(BaseModel):
     model: Literal["ols", "ridge"]
     penalty: float
     points: list[Projection]
+    save_key: str | None = None
 
 
 def calibration_errors(samples: list[Sample], penalty: float) -> list[float]:
@@ -52,6 +61,10 @@ def calibration_errors(samples: list[Sample], penalty: float) -> list[float]:
     return errors
 
 
+def regression_model(name: Literal["ols", "ridge"]) -> WeightRegression:
+    return WeightRegression(penalty=1.0 if name == "ridge" else 0.0)
+
+
 def preview(
     days: tuple[ForecastDay, ...],
     origin: date,
@@ -63,7 +76,7 @@ def preview(
         raise ValueError("Preview requires history through the prior day")
     baseline = next((d for d in reversed(days[-7:]) if d.weight_kg is not None), None)
     x = predictors(days, len(days), False)
-    penalty = 1.0 if model == "ridge" else 0.0
+    penalty = regression_model(model).penalty
     points = []
     for h in HORIZONS:
         samples = training(days, h, False)
