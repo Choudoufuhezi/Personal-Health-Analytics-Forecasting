@@ -12,10 +12,10 @@ from sqlalchemy import Connection, select, text
 
 from app.analytics_models import BodyTrend, Coverage, DailyHealth, WeeklySummary
 from app.db import Dataset, check_identity, engine
-from app.forecasting import persistence
+from app.forecasting import accuracy, persistence
 from app.forecasting.history import daily_inputs, load_snapshot, model_day, revision_cutoff
 from app.forecasting.models import ForecastRequest, Snapshot
-from app.forecasting.preview import Preview, preview
+from app.forecasting.preview import HORIZONS, Preview, preview
 from app.forecasting.schedule import DAILY_AT, Attempt, attempts, read_state
 from app.imputation import Features, build_features
 from app.profiles import local_owner
@@ -267,3 +267,22 @@ def forecast_status(dataset: Literal["personal"]) -> ForecastStatus:
             daily_at=DAILY_AT.strftime("%H:%M"),
             attempts=[] if state.hide_weight else attempts(conn, owner, state.today),
         )
+
+
+@router.get("/forecast-accuracy")
+def forecast_accuracy(
+    dataset: Dataset, horizon: int = 7, source: accuracy.Source = "scheduled"
+) -> list[accuracy.Summary]:
+    """Score archived target observations or replay the fixed fictional calendar."""
+    days = next((h for h in HORIZONS if h == horizon), None)
+    if days is None:
+        raise HTTPException(422, "Select a 7, 14, 30 or 90 day horizon")
+    if dataset == Dataset.demo and source == "manual":
+        raise HTTPException(422, "Demo has no manual forecast archive")
+    with engine(dataset).connect() as conn:
+        check_identity(conn, dataset)
+        owner = local_owner(conn)
+        weight_zone(conn, owner)
+        if dataset == Dataset.personal:
+            return accuracy.archived_report(conn, owner, days, source)
+    return accuracy.demo_report(days)

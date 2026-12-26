@@ -18,6 +18,7 @@ import { Quality } from './Quality'
 import './style.css'
 import { MealLogger } from './MealLogger'
 
+const Accuracy = lazy(() => import('./Accuracy'))
 const Forecast = lazy(() => import('./Forecast'))
 const Charts = lazy(() => import('./Charts'))
 const client = new QueryClient({
@@ -40,7 +41,7 @@ function Status({ retry, message }: { retry?: () => void; message?: string }) {
   )
 }
 
-const tabs = ['Overview', 'Trajectory', 'Daily log', 'Coverage'] as const
+const tabs = ['Overview', 'Trajectory', 'Accuracy', 'Daily log', 'Coverage'] as const
 type Tab = (typeof tabs)[number]
 type Range = { start: string; end: string }
 
@@ -106,11 +107,15 @@ function Dashboard({ dataset, tab }: { dataset: Dataset; tab: Tab }) {
   const result = useQuery({
     queryKey: ['overview', dataset, start, end, hidden],
     queryFn: ({ signal }) => overview(dataset, start, end, hidden, signal),
-    enabled: Boolean(start && end),
+    enabled: tab !== 'Accuracy' && Boolean(start && end),
   })
 
   if (bounds.isError) return <Status retry={() => bounds.refetch()} />
   if (bounds.isPending) return <Status />
+  if (tab === 'Accuracy') {
+    if (hidden) return <Status message="Weight hidden by your profile settings." />
+    return <Suspense fallback={<Status />}><Accuracy dataset={dataset} /></Suspense>
+  }
   if ((!last || !first) && tab === 'Trajectory' && dataset === 'personal' && !hidden)
     return <Suspense fallback={<Status />}><Forecast rows={[]} dataset={dataset} /></Suspense>
   if (!last || !first)

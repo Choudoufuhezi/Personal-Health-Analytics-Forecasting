@@ -1,5 +1,7 @@
 # Trajectory dashboard · v0.0.4
 
+Open **Accuracy** for [forecast evaluation](../analytics/FORECASTING.md#accuracy-dashboard). Select the horizon and model, then switch the plot between kg and signed error. Use Shared scores in history to audit the model comparison. Personal checks for new evaluations every minute while this tab is active. The dashboard's usual history range does not filter this view.
+
 Start the [local stack](SETUP.md) and open [Trajectory](http://127.0.0.1:5173). The interface starts in Demo except when returning from [Google sign-in or consent](../integrations/GOOGLE_LOGIN.md). Personal requires a verified owner session. Use the dataset menu to switch to Personal. Use **Overview > Log meal** for meals and the [local API](../api/API_CONTRACTS.md) for other manual entries.
 
 ## Log a meal

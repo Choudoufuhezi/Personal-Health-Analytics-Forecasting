@@ -1,0 +1,62 @@
+.accuracy-report {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+.accuracy select {
+  max-width: 100%;
+  padding: 0 12px;
+}
+.accuracy button:disabled {
+  opacity: .45;
+  cursor: default;
+}
+.score-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 22px 0;
+}
+.score-grid > div {
+  padding: 16px;
+  background: var(--canvas);
+  border-radius: var(--radius-control);
+}
+.score-grid strong {
+  display: block;
+  font-size: clamp(1.5rem, 2.7vw, 2.1rem);
+  margin: 6px 0;
+}
+.score-grid > div:first-child strong { color: var(--trend); }
+.accuracy .plot { height: clamp(220px, 32vh, 350px); }
+.forecast-key {
+  height: 0;
+  width: 20px;
+  border-top: 3px dashed var(--estimate);
+}
+.empty-plot {
+  padding: 32px 10px;
+  text-align: center;
+  border-block: 1px solid var(--rule);
+  margin-bottom: 14px;
+}
+.accuracy .scroll { margin-top: 12px; }
+.accuracy th button {
+  padding: 0;
+  text-align: left;
+  justify-content: flex-start;
+  white-space: normal;
+}
+.accuracy tbody th { padding-block: 5px; }
+.accuracy .active-score, .accuracy .active-score th { background: var(--tint); }
+.accuracy .active-score button { color: var(--trend); }
+.score-status small { white-space: normal; min-width: 170px; max-width: 290px; }
+@media (max-width: 840px) {
+  .score-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .score-grid > div { padding: 10px; }
+  .score-grid strong { font-size: 1.35rem; }
+  .accuracy td, .accuracy th { padding-inline: 8px; }
+  .accuracy th button { width: 104px; }
+  .accuracy .toolbar > .split { width: 100%; }
+  .accuracy .seg { width: auto; }
+}

@@ -1,8 +1,12 @@
 # Development progress
 
+## Forecast evaluation dashboard
+
+[Accuracy](../analytics/FORECASTING.md#accuracy-dashboard) compares immutable Personal forecasts against the latest measured targets. It includes matched comparisons, individual errors, interval coverage when available, and a fictional walk-forward demonstration. The complete history for one horizon currently loads in one response. Personal interval calibration and automatic model selection remain outside this release.
+
 ## Local-time scheduling and committed edits
 
-Revision 0009 adds a Personal scheduler for four models, dashboard change detection and append-only target observations. [Timing and retry rules](../analytics/FORECASTING.md#daily-schedule) cover restarts, profile zones and late data. Automatic provider sync, accuracy summaries and history charts remain open.
+Revision 0009 adds a Personal scheduler for four models, dashboard change detection and append-only target observations. [Timing and retry rules](../analytics/FORECASTING.md#daily-schedule) cover restarts, profile zones and late data. Automatic provider sync remains open.
 
 ## Live forecast persistence
 

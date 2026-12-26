@@ -447,3 +447,14 @@ footer {
     display: none;
   }
 }
+
+/* Keep every dashboard tab reachable on narrow phones. */
+.top nav { flex-wrap: wrap; justify-content: center; }
+@media (max-width: 1080px) {
+  .top { flex-wrap: wrap; padding: 12px 0; }
+  .top nav { order: 3; width: 100%; gap: 2px; }
+  .top nav button { padding: 0 8px; }
+}
+@media (max-width: 500px) {
+  .top nav button { font-size: .8rem; padding: 0 4px; }
+}

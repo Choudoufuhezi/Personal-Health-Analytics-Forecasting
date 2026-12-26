@@ -66,4 +66,15 @@ Moving average, exponential smoothing, OLS and Ridge share one repeatable-read s
 
 The latest dbt views reflect committed changes. Edits refresh the live dashboard but never replace the morning batch. Today's measurement can enter tomorrow's run. Meal totals require complete days for training. Fitbit sync remains manual.
 
-For both manual and scheduled points the worker checks whether each target day closed in the original run zone. It appends the measured daily median or a missing observation. On body revisions and restarts it also revisits prior targets, appending only changed medians or withdrawals. Missing observations do not count as zero. Aggregate accuracy reports and comparison charts remain future work.
+For both manual and scheduled points the worker checks whether each target day closed in the original run zone. It appends the measured daily median or a missing observation. On body revisions and restarts it also revisits prior targets, appending only changed medians or withdrawals. Missing observations do not count as zero. See the Accuracy dashboard for aggregate errors.
+
+## Accuracy dashboard
+
+Select a horizon in **Accuracy**. 7D means each prediction targeted the seventh calendar day after its issue date. Every saved issue date for that horizon contributes to history. The chart shows up to 45 attempts through the latest score, spaced by attempt. The history filter and chart window do not change the summary.
+
+- **Personal** reads immutable live runs and the newest recorded evaluation per point. It never refits a model. The scheduled and manual archives stay separate. Each manual save counts independently, including different snapshots on one day.
+- **Demo** replays the fixed fictional 2025 generator using observed inputs, an expanding window and next-day data availability. It ignores local edits and never writes runs. Only this synthetic replay is cached.
+- **Insufficient** means the model issued no estimate for this horizon. **Pending** means the target day has yet to close in the run zone. **Awaiting check** means the closed target lacks a worker evaluation. **Missing weight** includes withdrawn outcomes. **Scored** requires a measured target median. A late edit can change the latest evaluation after the next scheduler check.
+- Signed error in kg equals predicted minus measured. MAE averages absolute errors. RMSE takes the square root of mean squared errors. Bias averages signed errors. Positive bias indicates overprediction. Zero error is a valid score. Empty samples have no error metrics.
+- The model panel uses every scored row for that version. Comparison uses only scored batches shared by every displayed version with identical cutoff, zone, target and measured outcome. Manual runs do not compete. Select a model to inspect it and filter history to shared scores. The app never changes the production model based on these results. Small samples, selective availability and overlapping horizons limit interpretation.
+- Coverage counts inclusive hits among scored intervals at each nominal level. Personal has no calibrated bounds yet. Demo forms a 90% interval from the higher empirical 90th percentile of at least 30 absolute errors of the same model and horizon whose targets closed before the issue date. Coverage is descriptive and may differ from 90%.

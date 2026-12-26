@@ -70,6 +70,12 @@ A live Personal preview with at least one estimate includes a non-null `save_key
 
 GET returns the latest 30 manually saved runs in descending cutoff order. Both methods require an owner session (401), visible weight (403) and dataset=personal (422 for Demo). There is no update or delete route.
 
+### GET /api/v1/analytics/forecast-accuracy
+
+Requires `dataset=personal` or `dataset=demo`. Optional `horizon` defaults to 7 and accepts 7, 14, 30 or 90 days. Optional `source` defaults to scheduled. Manual saves use `source=manual` on Personal only. Invalid options return 422. Personal requires an owner session (401). A profile that hides weight returns 403.
+
+Returns a list grouped by exact model version, with an empty list before the first attempt. Each entry includes `available` and `matched` metrics (n, mae_kg, rmse_kg, bias_kg), `intervals` grouped by nominal level (inside and total), and newest-first `history` with forecast cutoff, zone, target, kg values, interval, reason, status and shared-sample flag. Empty errors are null. See [scoring rules](../analytics/FORECASTING.md#accuracy-dashboard).
+
 ### GET /api/v1/analytics/forecast-status?dataset=personal
 
 Requires a signed-in owner. Returns revision, local_date, zone, daily_at and today's scheduled attempts. Each attempt has model_version, cutoff_at, status, reason and horizons (saved point count). An empty array means no visible attempts, including when weight is hidden. The schedule reflects the profile clock. This endpoint never starts jobs. The dashboard compares revision, zone and date every 30 seconds while active and on focus to refresh Personal queries.

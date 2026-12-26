@@ -1,3 +1,4 @@
+import { names } from './modelNames'
 import { useEffect, useRef } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { read } from './health'
@@ -16,13 +17,6 @@ type ForecastStatus = {
   local_date: string
   daily_at: string
   attempts: Attempt[]
-}
-
-const names: Record<string, string> = {
-  'moving-average-v1': '7-day mean',
-  'simple-exponential-smoothing-v1': 'Exponential smoothing',
-  'ols-v1': 'OLS',
-  'ridge-v1': 'Ridge',
 }
 
 // Watch only while Personal is signed in. A committed edit in another tab or
