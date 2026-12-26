@@ -8,7 +8,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validato
 
 from app.db import Dataset
 from app.measurements.models import resolve_time
-from app.vision.schemas import Suggestions
+from app.vision.schemas import FoodSuggestion, Suggestions
 
 Amount = Annotated[Decimal, Field(ge=0, max_digits=12, decimal_places=6)]
 Name = Annotated[str, Field(min_length=1, max_length=200)]
@@ -18,12 +18,36 @@ class Input(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True, allow_inf_nan=False)
 
 
-class Estimation(Input):
+class RecognitionInfo(Input):
     provider: Name
     model: Name
     model_version: Name | None = None
     estimated_at: AwareDatetime
-    analysis: Suggestions
+
+
+class PhotoInfo(RecognitionInfo):
+    item_count: int = Field(ge=0, le=20)
+    uncertainty_count: int = Field(ge=0, le=20)
+
+
+class SessionAnalysis(Input):
+    """Concatenate photos in display order so legacy suggestion links stay unique."""
+
+    items: list[FoodSuggestion] = Field(max_length=120)
+    uncertainties: list[str] = Field(max_length=120)
+    photos: list[PhotoInfo] = Field(min_length=2, max_length=6)
+
+    @model_validator(mode="after")
+    def check_ranges(self) -> Self:
+        if sum(p.item_count for p in self.photos) != len(self.items):
+            raise ValueError("Photo counts must cover all suggestions")
+        if sum(p.uncertainty_count for p in self.photos) != len(self.uncertainties):
+            raise ValueError("Photo counts must cover all uncertainties")
+        return self
+
+
+class Estimation(RecognitionInfo):
+    analysis: Suggestions | SessionAnalysis
 
 
 class NutritionReview(Input):
@@ -41,7 +65,7 @@ class MealItem(Input):
     confirmed_weight_g: Decimal = Field(ge=Decimal("0.01"), le=10000, decimal_places=2)
     fdc_id: int | None = Field(None, gt=0, le=2**63 - 1)
     retrieved_at: AwareDatetime | None = None
-    suggestion_index: int | None = Field(None, ge=0, lt=20)
+    suggestion_index: int | None = Field(None, ge=0, lt=120)
     energy_kcal_100g: Amount | None = None
     protein_g_100g: Amount | None = None
     carbohydrate_g_100g: Amount | None = None

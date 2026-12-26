@@ -163,3 +163,32 @@ async def test_clock_adjustment_during_write(db):
     store.finish_run(run)
     saved = db.execute(select(runs).where(runs.c.id == run)).one()
     assert saved.finished_at == saved.created_at
+
+
+async def test_multi_photo_snapshot(client):
+    data = meal()
+    info = dict(provider="gemini", model="sample", estimated_at="2025-01-02T02:03:00Z")
+    photo = dict(info, item_count=20, uncertainty_count=0)
+    suggestion = dict(food="Soup", low_g=80, high_g=180, alternatives=[])
+    analysis = dict(
+        items=[suggestion] * 21,
+        uncertainties=["salt"],
+        photos=[photo, dict(photo, item_count=1, uncertainty_count=1)],
+    )
+    data["estimation"] = dict(info, analysis=analysis)
+    data["items"][0]["suggestion_index"] = 20
+    saved = await create(client, data)
+    url = BASE + "/" + saved["id"]
+    result = (await client.get(url)).json()
+    assert result["estimation"]["analysis"]["photos"][1]["item_count"] == 1
+    assert result["items"][0]["suggestion_index"] == 20
+    assert result["totals"]["energy_kcal"] == "180.00"
+    data["items"][0]["suggestion_index"] = 21
+    assert (await client.post(DEMO, json=data)).status_code == 422
+    data["items"][0]["suggestion_index"] = 0
+    photo["item_count"] = 19
+    assert (await client.post(DEMO, json=data)).status_code == 422
+    analysis["photos"] = [dict(photo, item_count=3)] * 7
+    assert (await client.post(DEMO, json=data)).status_code == 422
+    del analysis["photos"]
+    assert (await client.post(DEMO, json=data)).status_code == 422

@@ -98,7 +98,7 @@ Activity and sleep duration are the next forecasting targets. Body composition f
 - **Body measurements** — Support manual entry and investigate Huawei CH18 scale exports and Apple Health imports.
 - **Nutrition** — Let users review food and portion estimates from meal photos before calculating nutrients from a nutrition database.
 
-The [input source feasibility review](docs/integrations/INPUT_SOURCES.md) covers device compatibility, local imports, meal analysis and proposed API routes. Google Health sync is live locally. The [Personal dashboard](docs/development/DASHBOARD.md#log-a-meal) supports optional photo analysis, reviewed USDA lookups, optional text-only AI nutrition estimates for unmatched foods and confirmed meal logging. Daily charts aggregate confirmed meals and prefer explicit daily totals for each nutrient.
+The [input source feasibility review](docs/integrations/INPUT_SOURCES.md) covers device compatibility, local imports, meal analysis and proposed API routes. Google Health sync is live locally. The [Personal dashboard](docs/development/DASHBOARD.md#log-a-meal) supports up to six photos per meal, reviewed USDA lookups, optional text-only AI nutrition estimates for unmatched foods and confirmed meal logging. Daily charts aggregate confirmed meals and prefer explicit daily totals for each nutrient.
 
 The design keeps personal records in a local PostgreSQL database and separates them from demo data. External services, including cloud-based photo analysis, may require sending data off the device. The app should explain what would be shared before a user enables those features. Keep personal exports, photos, and credentials out of version control.
 

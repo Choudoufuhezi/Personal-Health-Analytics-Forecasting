@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Camera, CheckCircle2, ChevronDown, ImagePlus, Plus, Utensils, X } from 'lucide-react'
+import { CheckCircle2, ChevronDown, Plus, Utensils, X } from 'lucide-react'
 import { dateLabel, number, read } from './health'
 import { MealDayReview } from './MealDayReview'
-import { FoodReview, type FoodRow } from './FoodReview'
+import { FoodReview } from './FoodReview'
+import { MealPhotos } from './MealPhotos'
+import { addPhotos, mealSnapshot, possibleRepeat, type FoodRow, type MealPhoto } from './mealSession'
 import {
   amount,
   gramsValid,
@@ -11,7 +13,6 @@ import {
   mealRequest,
   message,
   metrics,
-  photoProblem,
   post,
   type Estimate,
   type Receipt,
@@ -21,11 +22,8 @@ import './meals.css'
 
 function MealDialog({ close, saved }: { close: () => void; saved: (receipt: Receipt) => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
-  const input = useRef<HTMLInputElement>(null)
-  const camera = useRef<HTMLInputElement>(null)
-  const [photo, setPhoto] = useState<File>()
-  const [preview, setPreview] = useState('')
-  const [estimate, setEstimate] = useState<Estimate>()
+  const [photos, setPhotos] = useState<MealPhoto[]>([])
+  const [active, setActive] = useState<string>()
   const [rows, setRows] = useState<FoodRow[]>([])
   const [error, setError] = useState('')
   const [busy, setBusy] = useState<'analysis' | 'save'>()
@@ -70,62 +68,69 @@ function MealDialog({ close, saved }: { close: () => void; saved: (receipt: Rece
     )
   }, [zone])
   useEffect(() => {
-    if (!photo) {
-      setPreview('')
-      return
-    }
-    const url = URL.createObjectURL(photo)
-    setPreview(url)
-    return () => URL.revokeObjectURL(url)
-  }, [photo])
-
-  useEffect(() => {
     if (error) dialog.current?.querySelector('.meal-error')?.scrollIntoView({ block: 'nearest' })
   }, [error])
 
   function cancel() {
     if (busy === 'save') return
-    if (photo || rows.length || estimate) setDiscard(true)
+    if (photos.length || rows.length) setDiscard(true)
     else close()
   }
 
-  function choose(file?: File) {
-    if (!file) return
-    const issue = photoProblem(file)
-    setError(issue)
-    setPhoto(issue ? undefined : file)
+  function choose(files: File[]) {
+    if (busy) return
+    const next = addPhotos(photos, files)
+    setError(next.error)
+    setPhotos(next.photos)
   }
 
-  async function analyze() {
-    if (!photo || !vision.data) return
+  function removePhoto(id: string) {
+    const count = rows.filter((row) => row.photoId === id).length
+    if (count && !window.confirm('Remove this photo and its ' + count + ' food row(s)?')) return
+    setRows((current) => current.filter((row) => row.photoId !== id))
+    setPhotos((current) => current.filter((photo) => photo.id !== id))
+    setError('')
+  }
+
+  async function analyze(pending: MealPhoto[]) {
+    if (!pending.length || !vision.data || busy) return
     setBusy('analysis')
     setError('')
     const request = new AbortController()
     controller.current = request
+    function patch(id: string, changes: Partial<MealPhoto>) {
+      setPhotos((current) => current.map((p) => p.id === id ? { ...p, ...changes } : p))
+    }
     try {
-      const result = await mealRequest<Estimate>('/analyze?consent=vision', {
-        method: 'POST',
-        body: photo,
-        headers: { 'Content-Type': photo.type },
-        signal: request.signal,
-      })
-      setEstimate(result)
-      setRows(
-        result.analysis.items.map((suggestion, index) => ({
-          id: crypto.randomUUID(),
-          suggestion,
-          index,
-        })),
-      )
-    } catch (e) {
-      if (!request.signal.aborted) setError(message(e))
+      for (const photo of pending) {
+        if (request.signal.aborted) break
+        setActive(photo.id)
+        patch(photo.id, { error: undefined })
+        try {
+          const result = await mealRequest<Estimate>('/analyze?consent=vision', {
+            method: 'POST',
+            body: photo.file,
+            headers: { 'Content-Type': photo.file.type },
+            signal: request.signal,
+          })
+          const added = result.analysis.items.map((suggestion, index) => ({
+            id: crypto.randomUUID(), photoId: photo.id, suggestion, index,
+          }))
+          patch(photo.id, { estimate: result })
+          setRows((current) => [...current, ...added])
+        } catch (e) {
+          if (!request.signal.aborted) patch(photo.id, { error: message(e) })
+        }
+      }
     } finally {
+      setActive(undefined)
       setBusy(undefined)
     }
   }
 
   const items = rows.flatMap((row) => (row.item ? [row.item] : []))
   const ready =
+    photos.every((p) => p.estimate) && rows.length <= 100 &&
     items.length > 0 &&
     items.length === rows.length &&
     items.every((i) => gramsValid(i.confirmed_weight_g))
@@ -136,7 +141,7 @@ function MealDialog({ close, saved }: { close: () => void; saved: (receipt: Rece
     try {
       const receipt = await mealRequest<Receipt>(
         '',
-        post({ consumed_at: when, zone, meal_type: type, items, estimation: estimate }, key),
+        post({ consumed_at: when, zone, meal_type: type, ...mealSnapshot(photos, rows) }, key),
       )
       saved(receipt)
     } catch (e) {
@@ -144,7 +149,7 @@ function MealDialog({ close, saved }: { close: () => void; saved: (receipt: Rece
       setBusy(undefined)
     }
   }
-  const reviewing = !!estimate || rows.length > 0
+  const reviewing = photos.some((p) => p.estimate) || rows.length > 0
   return (
     <dialog
       ref={dialog}
@@ -202,106 +207,11 @@ function MealDialog({ close, saved }: { close: () => void; saved: (receipt: Rece
               Could not load your time zone. <button onClick={() => profile.refetch()}>Retry</button>
             </div>
           )}
-          {!reviewing && (
-            <>
-              <input
-                hidden
-                ref={input}
-                type="file"
-                accept="image/jpeg,image/png"
-                onChange={(e) => {
-                  choose(e.target.files?.[0])
-                  e.target.value = ''
-                }}
-              />
-              <input
-                hidden
-                ref={camera}
-                type="file"
-                accept="image/jpeg,image/png"
-                capture="environment"
-                onChange={(e) => {
-                  choose(e.target.files?.[0])
-                  e.target.value = ''
-                }}
-              />
-              <div
-                className="photo-select"
-                onDragOver={(e) => e.preventDefault()}
-                onDrop={(e) => {
-                  e.preventDefault()
-                  if (!busy) choose(e.dataTransfer.files[0])
-                }}
-              >
-                {preview ? (
-                  <img
-                    src={preview}
-                    alt="Meal preview"
-                    onError={() => {
-                      setError('Could not open this photo. Choose another.')
-                      setPhoto(undefined)
-                    }}
-                  />
-                ) : (
-                  <>
-                    <ImagePlus size={32} />
-                    <strong>Add a meal photo</strong>
-                    <small>JPEG or PNG · Up to 10 MB</small>
-                  </>
-                )}
-                <div className="flex gap-2 flex-wrap justify-center">
-                  <button className="meal-secondary" onClick={() => input.current?.click()}>
-                    {photo ? 'Change photo' : 'Choose photo'}
-                  </button>
-                  {photo ? (
-                    <button
-                      onClick={() => {
-                        setPhoto(undefined)
-                        setError('')
-                      }}
-                    >
-                      Remove photo
-                    </button>
-                  ) : (
-                    <button className="take-photo" onClick={() => camera.current?.click()}>
-                      <Camera size={17} /> Take photo
-                    </button>
-                  )}
-                </div>
-              </div>
-              {vision.isError && <p role="alert">{message(vision.error)}</p>}
-              {photo && vision.data && (
-                <>
-                  <p>
-                    Analyze sends this photo without metadata to {vision.data.provider} at{' '}
-                    {vision.data.destination} ({vision.data.model}). Visible details are shared. Charges
-                    may apply.
-                  </p>
-                  <button className="primary w-full mt-3" onClick={analyze} disabled={!preview}>
-                    {busy === 'analysis' ? 'Analyzing photo…' : 'Analyze photo'}
-                  </button>
-                </>
-              )}
-              {photo && vision.isPending && <p role="status">Checking photo service…</p>}
-            </>
-          )}
-          {estimate && (
-            <>
-              <div className="meal-result">
-                {preview && <img src={preview} alt="Meal being reviewed" />}
-                <div>
-                  <strong>
-                    {estimate.analysis.items.length ? 'Check foods and portions' : 'No foods detected'}
-                  </strong>
-                  <p>
-                    {estimate.model} · {estimate.analysis.items.length} suggestions
-                  </p>
-                </div>
-              </div>
-              {estimate.analysis.uncertainties.map((note, i) => (
-                <p key={i}>• {note}</p>
-              ))}
-            </>
+          <MealPhotos photos={photos} vision={vision.data} disabled={!!busy} active={active}
+            choose={choose} remove={removePhoto} analyze={analyze} />
+          {vision.isError && <p role="alert">{message(vision.error)}</p>}
+          {photos.length > 1 && (
+            <p>Check for the same dish in different photos. Keep only the portions you ate.</p>
           )}
           {reviewing && (
             <p className="meal-notice">
@@ -313,6 +223,8 @@ function MealDialog({ close, saved }: { close: () => void; saved: (receipt: Rece
             <FoodReview
               key={row.id}
               position={index + 1}
+              photoNumber={photos.findIndex((p) => p.id === row.photoId) + 1}
+              repeatOf={possibleRepeat(rows, index) + 1}
               row={row}
               vision={vision.data}
               remove={() => setRows((current) => current.filter((r) => r.id !== row.id))}
@@ -349,7 +261,9 @@ function MealDialog({ close, saved }: { close: () => void; saved: (receipt: Rece
             </div>
           )}
           {reviewing && !ready && (
-            <p role="status">Preview each portion or remove unwanted foods before saving.</p>
+            <p role="status">{photos.some((p) => !p.estimate) ? 'Analyze or remove pending photos before saving.'
+              : rows.length > 100 ? 'Keep up to 100 foods in a meal.'
+              : 'Preview each portion or remove unwanted foods before saving.'}</p>
           )}
         </fieldset>
         {error && (

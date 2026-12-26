@@ -1,5 +1,11 @@
 # Development progress
 
+## Meal sessions and multi-photo review
+
+A browser draft supports six independently analyzed photos, retries, additions, repeat checks and portion adjustments. One immutable snapshot preserves the source of each suggestion. See [dashboard instructions](DASHBOARD.md#log-a-meal). No migration is needed beyond 0007.
+
+175 backend tests and 24 frontend tests passed. A simulated 375px browser flow exercised a failed second upload, retry, duplicate removal, adding half a portion, appending and removing a third photo and saving a single meal. Physical camera capture and live model behavior were not tested.
+
 ## Meal logging - optional AI nutrition fallback
 
 When USDA results are unsuitable, request a text-only estimate and accept the portion explicitly. Migration 0007 separates per-item nutrition sources from photo recognition. The daily meals view counts AI items. See [meal API](../api/MEALS.md).

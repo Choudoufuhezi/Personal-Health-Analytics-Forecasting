@@ -13,23 +13,26 @@ import {
   type Candidate,
   type Item,
   type Match,
-  type Suggestion,
 } from './meals'
 
-export type FoodRow = { id: string; index?: number; suggestion?: Suggestion; item?: Item }
+import { addServing, type FoodRow } from './mealSession'
 
 interface Props {
   vision?: Vision
   row: FoodRow
   position: number
+  photoNumber: number
+  repeatOf: number
   update: (item?: Item) => void
   remove: () => void
 }
 
-export function FoodReview({ row, vision, position, update, remove }: Props) {
+export function FoodReview({ row, vision, position, photoNumber, repeatOf, update, remove }: Props) {
   const { suggestion, item } = row
   const options = suggestion ? [suggestion, ...suggestion.alternatives] : []
   const initial = options.length === 1 ? suggestion : undefined
+  const [separate, setSeparate] = useState(false)
+  const [serving, setServing] = useState('')
   const [choice, setChoice] = useState<Candidate | undefined>(initial)
   const [query, setQuery] = useState(initial?.food ?? '')
   const [grams, setGrams] = useState('')
@@ -91,13 +94,15 @@ export function FoodReview({ row, vision, position, update, remove }: Props) {
 
   return (
     <article className="food-row">
+      {photoNumber > 0 && <small>Photo {photoNumber} ? Food {position}</small>}
       <div className="split">
-        <strong>{item ? item.food_name : 'Food ' + position}</strong>
+        <strong>{item?.food_name ?? suggestion?.food ?? 'Food ' + position}</strong>
         <div className="flex gap-1">
           {item && (
             <button
               aria-label={'Change food ' + position}
               onClick={() => {
+                setServing('')
                 setDraft(undefined)
                 setSearched(false)
                 update()
@@ -114,6 +119,7 @@ export function FoodReview({ row, vision, position, update, remove }: Props) {
         </div>
       </div>
       {item ? (
+        <>
         <div className="split">
           <label>
             Grams
@@ -124,7 +130,10 @@ export function FoodReview({ row, vision, position, update, remove }: Props) {
               step="0.01"
               inputMode="decimal"
               value={item.confirmed_weight_g}
-              onChange={(e) => update({ ...item, confirmed_weight_g: e.target.value })}
+              onChange={(e) => {
+                setServing('')
+                update({ ...item, confirmed_weight_g: e.target.value })
+              }}
             />
           </label>
           <small>{item.ai_nutrition ? 'AI estimate' : 'USDA'}</small>
@@ -132,6 +141,33 @@ export function FoodReview({ row, vision, position, update, remove }: Props) {
           {!gramsValid(item.confirmed_weight_g) && (
             <p role="alert">Enter 0.01–10,000 g, up to two decimals.</p>
           )}
+        </div>
+        {gramsValid(item.confirmed_weight_g) && (
+          <div className="flex gap-2 flex-wrap mt-3">
+            {[0.5, 1].map((fraction) => {
+              const base = serving || item.confirmed_weight_g
+              const total = addServing(item.confirmed_weight_g, base, fraction)
+              return (
+                <button key={fraction} className="meal-secondary" disabled={!gramsValid(total)}
+                  onClick={() => {
+                    setServing(base)
+                    update({ ...item, confirmed_weight_g: total })
+                  }}>
+                  + {fraction === 1 ? '1 serving' : 'Half serving'} ({number(Number(base) * fraction, 2)} g)
+                </button>
+              )
+            })}
+          </div>
+        )}
+        </>
+      ) : repeatOf > 0 && !separate ? (
+        <div className="meal-notice">
+          <strong>Same dish as food {repeatOf}?</strong>
+          <p>Skip a second view of the same portion. Keep it if you ate another serving.</p>
+          <div className="flex gap-2 flex-wrap">
+            <button onClick={remove}>Skip duplicate</button>
+            <button className="meal-secondary" onClick={() => setSeparate(true)}>Keep separate</button>
+          </div>
         </div>
       ) : (
         <fieldset disabled={busy}>

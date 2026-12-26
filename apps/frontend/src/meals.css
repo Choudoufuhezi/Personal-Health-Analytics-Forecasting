@@ -2,7 +2,6 @@
 .meal-success,
 .meal-heading,
 .meal-actions,
-.meal-result,
 .food-options {
   display: flex;
   align-items: center;
@@ -159,23 +158,30 @@ body:has(.meal-dialog[open]) {
 .photo-select small {
   margin-top: 0;
 }
-.photo-select img {
-  max-width: 100%;
-  height: 190px;
-  object-fit: contain;
+.meal-thumbnails {
+  display: grid;
+  width: 100%;
+  grid-template-columns: repeat(auto-fit, minmax(106px, 1fr));
+  gap: 12px;
+}
+.meal-thumbnails > div {
+  position: relative;
+}
+.meal-thumbnails img {
+  width: 100%;
+  height: 112px;
+  object-fit: cover;
   border-radius: 10px;
 }
-.meal-result {
-  margin: 16px 0;
+.meal-thumbnails button {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  padding: 6px;
+  background: var(--surface);
 }
-.meal-result img {
-  width: 74px;
-  height: 74px;
-  object-fit: cover;
-  border-radius: 12px;
-}
-.meal-result p {
-  margin: 3px 0;
+.meal-thumbnails small {
+  margin-top: 5px;
 }
 .meal-notice {
   background: var(--canvas);

@@ -132,7 +132,14 @@ def write_snapshot(store: MeasurementStore, rid: UUID, data: Meal) -> None:
                 (user_id, record_id, provider, model, model_version, estimated_at, analysis)
             VALUES (:owner, :rid, :provider, :model, :model_version, :estimated_at, :analysis)
         """).bindparams(bindparam("analysis", type_=JSONB))
-        store.conn.execute(statement, dict(keys, **data.estimation.model_dump()))
+        store.conn.execute(
+            statement,
+            dict(
+                keys,
+                **data.estimation.model_dump(exclude={"analysis"}),
+                analysis=data.estimation.analysis.model_dump(mode="json"),
+            ),
+        )
     store.conn.execute(
         text("""
         INSERT INTO app.meal_items
