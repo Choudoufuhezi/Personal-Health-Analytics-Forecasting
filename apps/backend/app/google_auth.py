@@ -1,6 +1,7 @@
 """Single-user sessions. Only the pinned identity and Health grant survive restart."""
 
 import json
+from dataclasses import replace
 from pathlib import Path
 from secrets import token_urlsafe
 from threading import Lock
@@ -13,6 +14,7 @@ from fastapi.responses import RedirectResponse
 from jwt import PyJWTError
 
 from app import google_provider as google
+from app.private_access import private_origin
 
 router = APIRouter(prefix="/api/v1/google", tags=["Google"])
 STORE = Path("/home/trajectory/google/account.enc")
@@ -21,7 +23,7 @@ PENDING = "trajectory_flow"
 SESSION_SECONDS = 8 * 3600
 FLOW_SECONDS = 600
 lock = Lock()
-pending: dict[str, tuple[google.Flow, float]] = {}
+pending: dict[str, tuple[google.Flow, float, str]] = {}
 sessions: dict[str, tuple[str, float]] = {}
 
 
@@ -50,10 +52,16 @@ def save(config: google.Settings, account: dict) -> None:
     temporary.replace(STORE)
 
 
-def require_origin(request: Request) -> google.Settings:
+def dashboard_settings(request: Request) -> google.Settings:
     config = google.settings()
+    origin = private_origin(request)
+    return replace(config, origin=origin) if origin else config
+
+
+def require_origin(request: Request) -> google.Settings:
+    config = dashboard_settings(request)
     if request.headers.get("origin") != config.origin:
-        raise HTTPException(403, "Use the local dashboard")
+        raise HTTPException(403, "Use the registered dashboard")
     if not config.configured:
         raise HTTPException(503, "Google sign-in is not configured")
     return config
@@ -68,7 +76,7 @@ def home(result: str) -> RedirectResponse:
 
 @router.get("/status")
 def status(request: Request):
-    config = google.settings()
+    config = dashboard_settings(request)
     owner = session_owner(request)
     account = load(config) if owner else {}
     return {
@@ -82,12 +90,19 @@ def status(request: Request):
 def begin(config: google.Settings, flow: google.Flow) -> RedirectResponse:
     browser = token_urlsafe()
     with lock:
-        for key, (_, expires) in list(pending.items()):
+        for key, (_, expires, _) in list(pending.items()):
             if expires <= monotonic():
                 pending.pop(key)
-        pending[browser] = (flow, monotonic() + FLOW_SECONDS)
+        pending[browser] = (flow, monotonic() + FLOW_SECONDS, config.origin)
     response = RedirectResponse(google.authorize(config, flow), status_code=303)
-    response.set_cookie(PENDING, browser, max_age=FLOW_SECONDS, httponly=True, samesite="lax")
+    response.set_cookie(
+        PENDING,
+        browser,
+        max_age=FLOW_SECONDS,
+        secure=config.origin.startswith("https://"),
+        httponly=True,
+        samesite="lax",
+    )
     return response
 
 
@@ -106,14 +121,14 @@ def connect(request: Request):
 
 @router.get("/callback")
 def callback(request: Request):
-    config = google.settings()
+    config = dashboard_settings(request)
     params = request.query_params
     with lock:
         attempt = pending.pop(request.cookies.get(PENDING, ""), None)
     if not config.configured or not attempt:
         return home("expired")
-    flow, expires = attempt
-    if expires <= monotonic() or params.get("state") != flow.state:
+    flow, expires, origin = attempt
+    if origin != config.origin or expires <= monotonic() or params.get("state") != flow.state:
         return home("expired")
     if "error" in params or not params.get("code"):
         return home("denied")
@@ -146,7 +161,14 @@ def callback(request: Request):
         return home("failed")
 
     response = home("signed_in")
-    response.set_cookie(SESSION, sid, max_age=SESSION_SECONDS, httponly=True, samesite="lax")
+    response.set_cookie(
+        SESSION,
+        sid,
+        max_age=SESSION_SECONDS,
+        secure=config.origin.startswith("https://"),
+        httponly=True,
+        samesite="lax",
+    )
     return response
 
 

@@ -38,6 +38,9 @@ services:
 
   api:
     <<: *app
+    env_file:
+      - path: .env.private
+        required: false
     environment:
       <<: *credentials
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}

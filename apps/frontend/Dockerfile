@@ -8,5 +8,7 @@ COPY src ./src
 RUN npm test && npm run build
 
 FROM nginx:stable-alpine
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+ENV DASHBOARD_HOSTS="localhost 127.0.0.1"
+ENV NGINX_ENVSUBST_FILTER="^DASHBOARD_HOSTS$"
+COPY nginx.conf /etc/nginx/templates/default.conf.template
 COPY --from=build /project/apps/frontend/dist /usr/share/nginx/html

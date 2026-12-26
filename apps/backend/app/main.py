@@ -13,16 +13,25 @@ from app.meals.analysis import router as analysis_router
 from app.meals.routes import router as meals_router
 from app.measurements.routes import router as measurements_router
 from app.nutrition import router as nutrition_router
+from app.private_access import HOST, private_origin
 from app.profiles import router as profile_router
 
 app = FastAPI(title="Trajectory", version="0.0.3", redoc_url=None)
-app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
+hosts = ["127.0.0.1", "localhost"]
+if HOST:
+    hosts.append(HOST)
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=hosts)
 
 
 @app.middleware("http")
-async def local_only(request: Request, call_next):
+async def protect_dashboard(request: Request, call_next):
     origin = request.headers.get("origin")
-    if origin and origin != f"{request.url.scheme}://{request.url.netloc}":
+    private = private_origin(request)
+    if HOST and request.url.hostname == HOST and not private:
+        return JSONResponse({"detail": "Host rejected"}, status_code=403)
+    expected = private or f"{request.url.scheme}://{request.url.netloc}"
+    write = request.method not in {"GET", "HEAD", "OPTIONS"}
+    if (origin is not None or (private and write)) and origin != expected:
         return JSONResponse({"detail": "Origin rejected"}, status_code=403)
     if "personal" in request.query_params.getlist("dataset") and not session_owner(request):
         return JSONResponse(

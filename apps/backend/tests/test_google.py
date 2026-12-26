@@ -135,3 +135,46 @@ async def test_verify_signed_identity(browser, monkeypatch):
     for changes in ({"aud": "wrong"}, {"iss": "not-google"}, {"exp": 1}):
         with pytest.raises(jwt.InvalidTokenError):
             verify(**changes)
+
+
+async def test_private_dashboard(browser, monkeypatch):
+    from app import main, private_access
+
+    host = "trajectory.example.ts.net"
+    origin = "https://" + host
+    assert private_access.private_host(host) == host
+    for bad in ("*.ts.net", "example.org", host + ":443", host + "/path", host + ".invalid"):
+        with pytest.raises(ValueError):
+            private_access.private_host(bad)
+    monkeypatch.setattr(private_access, "HOST", host)
+    monkeypatch.setattr(main, "HOST", host)
+    from fastapi import FastAPI
+    from starlette.middleware.trustedhost import TrustedHostMiddleware
+
+    private_app = FastAPI()
+    private_app.add_middleware(TrustedHostMiddleware, allowed_hosts=[host])
+    private_app.middleware("http")(main.protect_dashboard)
+    private_app.include_router(auth.router)
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=private_app), base_url=origin
+    ) as phone:
+        status = await phone.get(BASE + "/status")
+        assert status.json()["dashboard"] == origin
+        assert (await phone.post(BASE + "/login")).status_code == 403
+        assert (await phone.post(BASE + "/login", headers={"Origin": ORIGIN})).status_code == 403
+        assert (await phone.get("/api/v1/profile?dataset=personal")).status_code == 401
+        phone.headers["Origin"] = origin
+        login = await phone.post(BASE + "/login")
+        assert "Secure" in login.headers["set-cookie"]
+        params = parse_qs(urlsplit(login.headers["location"]).query)
+        assert params["redirect_uri"] == [origin + BASE + "/callback"]
+        monkeypatch.setattr(google, "exchange", lambda *_: ("owner", {}))
+        response = await phone.get(
+            BASE + "/callback", params={"state": params["state"][0], "code": "fake"}
+        )
+        assert response.headers["location"] == "/?google=signed_in"
+        assert "Secure" in response.headers.get_list("set-cookie")[-1]
+        assert (await phone.get(BASE + "/status")).json()["signed_in"]
+        local = await browser.get(BASE + "/status", headers={"X-Forwarded-Host": host})
+        assert local.json()["dashboard"] == ORIGIN
+        assert not local.json()["signed_in"]

@@ -1,0 +1,29 @@
+name: trajectory-private
+
+services:
+  tailscale:
+    image: tailscale/tailscale:stable@sha256:72c1e19e0aedca96b8533bbb0b4368564410ff20b17e53b804eb6c1f04a31be4
+    networks: [app]
+    environment:
+      TS_HOSTNAME: trajectory
+      TS_USERSPACE: "true"
+      TS_AUTH_ONCE: "true"
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_EXTRA_ARGS: --accept-dns=false --accept-routes=false
+    volumes:
+      - identity:/var/lib/tailscale
+
+  gateway:
+    image: trajectory-dashboard
+    network_mode: service:tailscale
+    depends_on: [tailscale]
+    environment:
+      DASHBOARD_HOSTS: ${PRIVATE_HOST:-disabled.invalid}
+
+networks:
+  app:
+    external: true
+    name: ${TRAJECTORY_NETWORK:-trajectory_default}
+
+volumes:
+  identity:
