@@ -2,16 +2,16 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import { DishReview } from './DishReview'
 import { editRow, groupDishes, questions, resize, resolveRows } from './dishGroups'
-import type { FoodRow, MealPhoto } from './mealSession'
+import { mealSnapshot, type FoodRow, type MealPhoto } from './mealSession'
 import { amount, type Item } from './meals'
 
-function food(id: string, impact = 0, photoId = 'photo'): FoodRow {
+function food(id: string, impact = 0, photoId = 'photo', dishName = 'Test bowl'): FoodRow {
   return {
     id, photoId,
     suggestion: {
       food: id, low_g: 80, high_g: 120,
       alternatives: [{ food: 'other', low_g: 60, high_g: 80 }],
-      detail: { dish_name: 'Test bowl', dish_index: 0, basis: 'ingredients',
+      detail: { dish_name: dishName, dish_index: 0, basis: 'ingredients',
         canonical_name: id, preparation: 'cooked', search_terms: [], impact_kcal: impact },
     },
     item: {
@@ -50,6 +50,14 @@ describe('dish review', () => {
     expect(questions(rows.slice(2)).map((r) => r.id)).toEqual(['d'])
   })
 
+  it.fails('R1-01 flags a second view of the same bowl with a more specific name', () => {
+    const dishes = groupDishes([
+      food('noodles', 0, 'a', 'Noodle soup'),
+      food('noodles', 0, 'b', 'Beef noodle soup'),
+    ])
+    expect(dishes.map((dish) => dish.repeat)).toEqual([false, true])
+  })
+
   it('groups within a photo and requires a decision on the second bowl', () => {
     const rows = [food('a'), food('b'), food('c', 0, 'second')]
     const dishes = groupDishes(rows)
@@ -57,6 +65,33 @@ describe('dish review', () => {
     expect(dishes[1].repeat).toBe(true)
     rows[2].separate = true
     expect(groupDishes(rows)[1].repeat).toBe(false)
+  })
+
+  it('keeps both original photos but counts only the portions the user kept', () => {
+    const views = ['a', 'b'].map((id) => {
+      const rows = ['noodles', 'beef'].map((name, index) => ({
+        ...food(name, 0, id, 'Noodle soup'), id: id + index, index,
+      }))
+      const photo: MealPhoto = {
+        id, file: { name: id } as File,
+        estimate: {
+          provider: 'gemini', model: 'test', model_version: null, estimated_at: '2025-05-01T12:00:00Z',
+          analysis: { items: rows.map((r) => r.suggestion!), uncertainties: [] },
+        },
+      }
+      return { photo, rows }
+    })
+    const photos = views.map((v) => v.photo)
+    const kept = mealSnapshot(photos, views[1].rows)
+    expect(kept.estimation?.analysis.items).toHaveLength(4)
+    expect(kept.items.map((item) => item.suggestion_index)).toEqual([2, 3])
+    expect(amount(kept.items, 'energy_kcal')).toBe(240)
+
+    const both = [...views[0].rows, ...views[1].rows.map((r) => ({ ...r, separate: true }))]
+    expect(groupDishes(both).some((dish) => dish.repeat)).toBe(false)
+    const meal = mealSnapshot(photos, both)
+    expect(meal.items.map((item) => item.suggestion_index)).toEqual([0, 1, 2, 3])
+    expect(amount(meal.items, 'energy_kcal')).toBe(480)
   })
 })
 

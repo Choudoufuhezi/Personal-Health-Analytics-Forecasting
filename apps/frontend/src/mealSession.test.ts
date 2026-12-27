@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addPhotos, addServing, mealSnapshot, possibleRepeat, type MealPhoto } from './mealSession'
+import { addPhotos, addServing, mealSnapshot, mergeRows, possibleRepeat, type MealPhoto } from './mealSession'
 import type { Item } from './meals'
 
 const file = (name: string) => ({ name, type: 'image/jpeg', size: 1024, lastModified: 1 } as File)
@@ -28,6 +28,29 @@ describe('meal session', () => {
   it('keeps the first serving size for repeated additions', () => {
     expect(addServing('100', '100', 0.5)).toBe('150.00')
     expect(addServing('150', '100', 1)).toBe('250.00')
+  })
+
+  it('merges a late lookup only into rows unchanged since the request started', () => {
+    const original = ['edited', 'deleted', 'waiting'].map((id) => ({ id, suggestion: rice }))
+    const edited = { ...original[0], item: { ...item, confirmed_weight_g: '35' } }
+    const added = { id: 'manual', item }
+    const current = [edited, original[2], added]
+    const response = original.map((r) => ({ ...r, item }))
+    const merged = mergeRows(current, original, response)
+    expect(merged).toEqual([edited, response[2], added])
+    expect(mergeRows(merged, [edited], [])).toEqual([response[2], added])
+  })
+
+  it('blocks pending retries and remaps the final photo after removing the middle one', () => {
+    const a = photo('a')
+    const b = photo('b')
+    const c = photo('c')
+    const rows = [a, c].map(({ id }) => ({ id, photoId: id, index: 0, item }))
+    const pending = { ...c, estimate: undefined, error: 'Timeout' }
+    expect(() => mealSnapshot([a, b, pending], rows)).toThrow('Analyze or remove')
+    expect(mealSnapshot([a, b, c], rows).items[1].suggestion_index).toBe(2)
+    expect(mealSnapshot([a, c], rows).items[1].suggestion_index).toBe(1)
+    expect(() => mealSnapshot([a], rows)).toThrow('Missing source photo')
   })
 
   it('flags the same food across photos and leaves both portions for review', () => {

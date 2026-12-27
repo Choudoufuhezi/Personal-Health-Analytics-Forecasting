@@ -1,5 +1,17 @@
 # Development progress
 
+## R.2 - Regression tests and baseline
+
+[Regression baseline](R2_REGRESSION_BASELINE.md) covers the four P1 findings from R.1, saved food reuse, draft edits, session status, rounding and concurrent forecast reads. The dashboard now respects an unavailable forecast baseline. The meal row merge was extracted unchanged to test late responses. There are no API, model, migration or isolation-level changes.
+
+The standard backend suite passed 209 tests with two expected failures. Vitest accepted 46 cases including one expected failure. The disposable PostgreSQL probe passed both isolation cases. Each dbt target passed 42 checks. Renamed dish overlap and provider failure reasons remain open for R.4 and R.5. Browser interactions and real integrations remain outside these tests.
+
+## R.1 - Codebase audit and technical debt report
+
+The [audit at 54db903](R1_CODEBASE_AUDIT.md) records ten findings, reproduction cases, verification results and the R.2 to R.10 sequence. R.2 starts with mixed-dish overlap, lookup failure reasons, missing forecast baselines and partial horizon results. The audit leaves application behavior unchanged.
+
+The isolated run passed 198 backend tests, 36 frontend tests and 42 dbt checks per target. The additional probes used fictional inputs and mocked providers. Browser and phone interactions, live integrations, concurrency and long-history costs still need separate checks.
+
 ## Gemini structured output repair
 
 Gemini rejected the nested dish schema with HTTP 400 before recognition. The adapter now sends a compact generation schema and validates all response bounds locally. A synthetic blank JPEG reproduced the original state limit and returned zero items with the fix. The dashboard distinguishes this failure from food lookup errors. No personal photo was used for this check.

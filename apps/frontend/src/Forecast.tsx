@@ -17,9 +17,9 @@ export default function Forecast({ rows, dataset, custom = false }: { rows: Row[
     queryFn: ({ signal }) => read<Preview>('analytics/weight-preview', dataset, signal, end ? { end, model } : { model }),
   })
   const preview = result.data
-  const latest = rows.slice().reverse().find((r) => r.weight_kg !== null)
-  const base = preview?.baseline_kg ?? latest?.weight_kg ?? null
-  const date = preview?.baseline_date ?? latest?.date
+  // Only the preview knows which measurements were eligible at the cutoff.
+  const base = preview?.baseline_kg ?? null
+  const date = preview?.baseline_date
   const unit = scale === 'Change %' ? '%' : 'kg'
   const value = (kg: Reading) => convert(kg, base, scale)
   const display = (n: Reading) => n === null ? '—' : number(n, 2, scale !== 'Weight') + ' ' + unit

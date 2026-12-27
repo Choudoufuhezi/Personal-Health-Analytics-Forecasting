@@ -1,0 +1,10 @@
+# Only for the two-connection snapshot probe. Run under a separate project name.
+name: trajectory-snapshot-regression
+services:
+  db:
+    command: ["postgres", "-c", "trajectory.disposable_snapshot_test=on"]
+    volumes:
+      - type: tmpfs
+        target: /var/lib/postgresql/data
+        tmpfs:
+          size: 536870912

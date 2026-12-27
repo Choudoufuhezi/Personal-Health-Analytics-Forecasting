@@ -7,7 +7,7 @@ import { FoodReview } from './FoodReview'
 import { DishReview } from './DishReview'
 import { groupDishes, questions, resolveRows } from './dishGroups'
 import { MealPhotos } from './MealPhotos'
-import { addPhotos, mealSnapshot, possibleRepeat, type FoodRow, type MealPhoto } from './mealSession'
+import { addPhotos, mealSnapshot, mergeRows, possibleRepeat, type FoodRow, type MealPhoto } from './mealSession'
 import {
   amount,
   gramsValid,
@@ -145,13 +145,7 @@ function MealDialog({ close, saved }: { close: () => void; saved: (receipt: Rece
   const unmatched = rows.filter((row) => row.suggestion?.detail && !row.item && !row.editing)
   const photosReady = photos.length > 0 && photos.every((p) => p.estimate?.analysis.items.length)
   function replaceRows(original: FoodRow[], next: FoodRow[]) {
-    const changed = new Map(next.map((r) => [r.id, r]))
-    const before = new Map(original.map((r) => [r.id, r]))
-    setRows((current) => current.flatMap((r) => {
-      if (before.get(r.id) !== r) return [r]
-      const replacement = changed.get(r.id)
-      return replacement ? [replacement] : []
-    }))
+    setRows((current) => mergeRows(current, original, next))
   }
 
   async function rematch(targets: FoodRow[], allowAI: boolean, answer?: string) {

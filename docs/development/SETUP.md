@@ -36,6 +36,8 @@ Run the normal Compose startup with --build to apply 0002 and rebuild the views.
 
 ## Commands
 
+See the [R.2 regression baseline](R2_REGRESSION_BASELINE.md) for the expected failures and the separate, disposable two-connection test.
+
 | Task | PowerShell or shell | Make |
 | --- | --- | --- |
 | Start after setup | `docker compose up -d --build --wait` | `make up` |

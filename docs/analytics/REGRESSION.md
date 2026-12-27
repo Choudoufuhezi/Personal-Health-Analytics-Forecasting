@@ -2,6 +2,8 @@
 
 ## Inspect the chart
 
+The preview supplies both the baseline date and weight. If no eligible weight exists in the seven completed days before the origin, the chart shows the reason and training counts. A stale measurement or one taken on the origin date cannot supply a replacement baseline. Change controls and saving are unavailable in this state.
+
 Choose **Demo → Trajectory**. The end of the selected history determines the preview origin (the next local calendar date). The history selector controls the visible dates. Training includes earlier Demo history. Choose Ridge or OLS and switch between weight, change in kg and percentage change. The historical line is the observed seven-day mean. Dots show daily measured medians. The vertical rule marks the origin. Dashed segments connect the baseline and available estimates as visual guides only.
 
 Demo uses the latest revisions and assumes next-day availability. Its error bands rely on that assumption.

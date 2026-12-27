@@ -1,6 +1,7 @@
 import base64
 import io
 import json
+from datetime import UTC, datetime, timedelta
 from time import monotonic
 
 import httpx
@@ -330,6 +331,8 @@ async def test_dish_resolution_and_library(owner, photo, monkeypatch, db):
     assert first.status_code == 200, first.text
     assert [r["source"] for r in first.json()] == ["usda", "review"]
     assert first.json()[1]["draft"] is None
+    selected = first.json()[0]["item"]
+    selected["confirmed_weight_g"] = "80"
     second = await owner.post(RESOLVE + "_and_nutrition", json={"items": items})
     draft = second.json()[1]
     assert draft["source"] == "ai" and draft["item"] is None
@@ -341,17 +344,39 @@ async def test_dish_resolution_and_library(owner, photo, monkeypatch, db):
             consumed_at="2025-04-20T12:00:00Z",
             zone="UTC",
             meal_type="lunch",
-            items=[first.json()[0]["item"]],
+            items=[selected],
             estimation=estimate,
         ),
     )
     assert saved.status_code == 201, saved.text
+    receipt = saved.json()
+    assert receipt["totals"]["energy_kcal"] == "104.00"
+    assert receipt["estimation"]["analysis"]["items"][0]["food"] == "noodles"
+    assert receipt["items"][0]["suggestion_index"] == 0
+    assert receipt["items"][0]["fdc_id"] == 17
+    assert receipt["items"][0]["nutrition_source"] == "usda"
     calls.clear()
-    items[0].update(low_g=120, high_g=180)
-    again = await owner.post(RESOLVE, json={"items": items[:1]})
+    larger = dict(items[0], low_g=120, high_g=180)
+    again = await owner.post(RESOLVE, json={"items": [larger]})
     assert again.json()[0]["source"] == "library"
     assert float(again.json()[0]["item"]["confirmed_weight_g"]) == 150
     assert not calls
+    # The only active revision now points to a stale provider lookup.
+    selected["retrieved_at"] = (datetime.now(UTC) - timedelta(days=91)).isoformat()
+    revised = await owner.put(
+        BASE + "/" + receipt["id"] + "?dataset=demo&expected_revision=1",
+        json=dict(
+            consumed_at=receipt["consumed_at"],
+            zone="UTC",
+            meal_type="lunch",
+            items=[selected],
+            estimation=estimate,
+        ),
+    )
+    assert revised.status_code == 200, revised.text
+    refreshed = await owner.post(RESOLVE, json={"items": items[:1]})
+    assert refreshed.json()[0]["source"] == "usda"
+    assert any(path.endswith("/food/17") for path in calls)
     db.execute(text("SET CONSTRAINTS ALL IMMEDIATE"))
 
 
@@ -399,6 +424,127 @@ async def test_multiple_dish_representations_keep_one_basis():
     result = parse_photo(json.dumps(dict(dishes=dishes, uncertainties=[])))
     assert [item.food for item in result.items] == ["noodles", "broth", "tea"]
     assert [item.detail.basis for item in result.items] == ["ingredients", "ingredients", "whole"]
+
+
+@pytest.mark.parametrize(
+    "parent",
+    [
+        "Soup, noodle",
+        pytest.param(
+            "beef noodle soup",
+            marks=pytest.mark.xfail(
+                strict=True, raises=AssertionError, reason="R1-01: renamed parent survives parsing"
+            ),
+        ),
+    ],
+)
+async def test_decomposed_bowl_contributes_only_its_components(parent):
+    from app.vision.schemas import parse_photo
+
+    bowl = dict(
+        name="Noodle soup",
+        basis="ingredients",
+        ingredients=[ingredient(parent), ingredient("beef"), ingredient("noodles")],
+    )
+    result = parse_photo(json.dumps(dict(dishes=[bowl], uncertainties=[])))
+    assert [item.food for item in result.items] == ["beef", "noodles"]
+
+
+@pytest.fixture
+def lookup_batch(owner, monkeypatch):
+    """Only exact USDA candidates. Any vision or fallback request fails the test."""
+    from app.meals import resolution
+
+    monkeypatch.setattr(resolution, "library", lambda: {})
+    foods = {
+        11: dict(fdcId=11, description="cooked rice", dataType="SR Legacy"),
+        12: dict(fdcId=12, description="cooked oats", dataType="SR Legacy"),
+    }
+    calls = []
+    failure = None
+
+    def handle(req):
+        assert req.url.host == "api.nal.usda.gov"
+        if req.url.path.endswith("/search"):
+            query = req.url.params["query"]
+            calls.append(query)
+            assert query in {"cooked rice", "cooked oats"}
+            if query == "cooked rice":
+                if failure == "empty":
+                    return httpx.Response(200, json={"foods": []})
+                if failure == "timeout":
+                    raise httpx.ReadTimeout("private lookup details", request=req)
+                if failure in (429, 503):
+                    return httpx.Response(failure, text="private lookup details")
+            food = foods[11 if query == "cooked rice" else 12]
+            return httpx.Response(200, json={"foods": [food]})
+        key = int(req.url.path.split("/")[-1])
+        nutrients = [
+            dict(nutrient=dict(id=code, unitName=unit), amount=amount)
+            for code, unit, amount in [
+                (1008, "kcal", 130),
+                (1003, "g", 3),
+                (1004, "g", 0),
+                (1005, "g", 25),
+            ]
+        ]
+        if key == 11 and failure == "missing nutrient":
+            nutrients.pop()
+        return httpx.Response(200, json=dict(foods[key], foodNutrients=nutrients))
+
+    mock_services(monkeypatch, handle)
+
+    async def run(problem, *, retry=False):
+        nonlocal failure
+        failure = problem
+        calls.clear()
+        names = ["cooked rice"] if retry else ["cooked rice", "cooked oats"]
+        items = [dict(food=name, low_g=80, high_g=120, alternatives=[]) for name in names]
+        response = await owner.post(RESOLVE, json={"items": items})
+        assert response.status_code == 200, response.text
+        assert sorted(calls) == sorted(names)
+        assert "private lookup details" not in response.text
+        return response.json()
+
+    return run
+
+
+@pytest.mark.parametrize("problem", ["empty", 429, 503, "timeout", "missing nutrient"])
+async def test_partial_lookup_preserves_order_portions_and_retry(lookup_batch, problem):
+    unresolved, oats = await lookup_batch(problem)
+    assert unresolved["source"] == "review"
+    assert unresolved["item"] is None and unresolved["draft"] is None
+    assert oats["source"] == "usda"
+    assert oats["item"]["fdc_id"] == 12 and oats["item"]["suggestion_index"] == 1
+    assert float(oats["item"]["confirmed_weight_g"]) == 100
+    assert float(oats["item"]["fat_g_100g"]) == 0
+    (rice,) = await lookup_batch(None, retry=True)
+    assert rice["source"] == "usda" and rice["item"]["fdc_id"] == 11
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="R1-02: review loses provider status")
+async def test_rate_limit_can_be_distinguished_from_no_match(lookup_batch):
+    empty, _ = await lookup_batch("empty")
+    limited, _ = await lookup_batch(429)
+    assert limited != empty
+
+
+async def test_preparation_candidates_still_require_selection():
+    from app.meals.matching import Lookup, compatible
+    from app.meals.resolution import choose_ids
+    from app.vision.schemas import FoodSuggestion
+
+    class NoSelection:
+        def rank(self, prompt):
+            raise httpx.ReadTimeout("timeout")
+
+    for term, name in [
+        ("chicken breast grilled", "Chicken, breast, roasted"),
+        ("boiled rice", "Rice, cooked, steamed"),
+    ]:
+        assert compatible(term, name)
+        food = FoodSuggestion(food=term, low_g=50, high_g=80, alternatives=[])
+        assert choose_ids(NoSelection(), [Lookup.from_food(food)], {0: {11: name}}) == {}
 
 
 async def test_aliases_keep_preparation():

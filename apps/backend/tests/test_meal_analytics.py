@@ -34,6 +34,18 @@ def portion(**nutrients):
     return {"food_name": "Sample", "confirmed_weight_g": 50, **nutrients}
 
 
+async def test_energy_rounding_grain(client):
+    # R1-09. Two half ties total exactly 100.01 before either layer rounds.
+    half = portion(energy_kcal_100g="100.01")
+    first = await log(client, half)
+    (day,) = await analytics(client)
+    assert first["totals"]["energy_kcal"] == "50.00"
+    assert day["energy_intake_kcal"] == 50.01
+    await log(client, half)
+    (day,) = await analytics(client)
+    assert day["energy_intake_kcal"] == 100.01
+
+
 async def test_meal_only_days_and_revisions(client):
     food = portion(energy_kcal_100g=200, fat_g_100g=0, protein_g_100g=4)
     first = await log(client, food, food)

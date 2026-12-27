@@ -23,6 +23,17 @@ export type FoodRow = {
   answer?: string
 }
 
+// A lookup can finish after the user edits or removes one of its original rows.
+export function mergeRows(current: FoodRow[], original: FoodRow[], next: FoodRow[]) {
+  const changed = new Map(next.map((r) => [r.id, r]))
+  const before = new Map(original.map((r) => [r.id, r]))
+  return current.flatMap((r) => {
+    if (before.get(r.id) !== r) return [r]
+    const replacement = changed.get(r.id)
+    return replacement ? [replacement] : []
+  })
+}
+
 export function addPhotos(current: MealPhoto[], files: File[]) {
   const photos = [...current]
   const issues = new Set<string>()
