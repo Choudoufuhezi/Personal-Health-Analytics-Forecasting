@@ -17,6 +17,7 @@ PHOTO = BASE + "/analyze?dataset=personal&consent=vision"
 SEARCH = BASE + "/foods/search?dataset=personal&consent=usda"
 PREVIEW = BASE + "/foods/preview?dataset=personal&consent=usda"
 ESTIMATE = BASE + "/foods/estimate?dataset=personal&consent=nutrition"
+RESOLVE = BASE + "/foods/resolve?dataset=personal&consent=matching"
 VISION = BASE + "/vision?dataset=personal"
 PNG = {"Content-Type": "image/png"}
 
@@ -50,13 +51,13 @@ def mock_services(monkeypatch, handle):
 
 async def test_owner_required(client):
     assert (await client.get(VISION)).status_code == 401
-    for url in (PHOTO, SEARCH, PREVIEW, ESTIMATE):
+    for url in (PHOTO, SEARCH, PREVIEW, ESTIMATE, RESOLVE):
         assert (await client.post(url)).status_code == 401
 
 
 async def test_permissions_and_upload_validation(owner, photo, monkeypatch):
     mock_services(monkeypatch, lambda req: pytest.fail("no provider calls expected"))
-    for url in (PHOTO, SEARCH, PREVIEW, ESTIMATE):
+    for url in (PHOTO, SEARCH, PREVIEW, ESTIMATE, RESOLVE):
         assert (await owner.post(url.split("&")[0])).status_code == 422
         assert (await owner.post(url.replace("personal", "demo"))).status_code == 422
     assert (await owner.post(PHOTO, headers={"Origin": "https://example.org"})).status_code == 403
@@ -245,3 +246,177 @@ async def test_estimate_review_and_save(owner, db, monkeypatch, provider):
     )
     estimate["protein_g_100g"] = 99
     assert (await owner.post(ESTIMATE, json={"query": query})).status_code == 502
+
+
+def ingredient(name):
+    return dict(
+        food=name,
+        canonical_name=name,
+        preparation="cooked",
+        low_g=75,
+        high_g=125,
+        search_terms=[],
+        impact_kcal=0,
+        alternatives=[],
+    )
+
+
+async def test_dish_resolution_and_library(owner, photo, monkeypatch, db):
+    from app.db import Dataset
+    from app.meals import resolution
+    from app.measurements.routes import session
+
+    # Route this owner-only lookup to the rollback fixture, never a personal connection.
+    monkeypatch.setattr(resolution, "session", lambda dataset: session(Dataset.demo))
+    calls = []
+    dish = dict(
+        name="Noodle soup",
+        basis="ingredients",
+        ingredients=[ingredient("noodle soup"), ingredient("noodles"), ingredient("black fungus")],
+    )
+
+    def handle(req):
+        calls.append(req.url.path)
+        if req.url.host == "generativelanguage.googleapis.com":
+            parts = json.loads(req.content)["contents"][0]["parts"]
+            if len(parts) == 2:
+                content = {"dishes": [dish], "uncertainties": []}
+            elif "Choose at most" in parts[0]["text"]:
+                assert "Beans" not in parts[0]["text"]
+                content = {"choices": [{"index": 0, "fdc_id": 17}, {"index": 1, "fdc_id": 17}]}
+            else:
+                assert "black fungus" in parts[0]["text"] and "noodles" not in parts[0]["text"]
+                content = {
+                    "estimates": [
+                        dict(
+                            index=1,
+                            energy_kcal_100g=40,
+                            protein_g_100g=2,
+                            carbohydrate_g_100g=7,
+                            fat_g_100g=0,
+                            assumptions="Rehydrated and boiled",
+                        )
+                    ]
+                }
+            candidate = {
+                "finishReason": "STOP",
+                "content": {"parts": [{"text": json.dumps(content)}]},
+            }
+            return httpx.Response(200, json={"candidates": [candidate]})
+        food = dict(fdcId=17, description="Noodles, egg, cooked", dataType="SR Legacy")
+        if req.url.path.endswith("/search"):
+            if "noodles" not in req.url.params["query"]:
+                food.update(fdcId=22, description="Beans, black, cooked")
+            return httpx.Response(200, json={"foods": [food]})
+        assert req.url.path.endswith("/food/17")
+        food["foodNutrients"] = [
+            dict(nutrient=dict(id=id, unitName=unit), amount=amount)
+            for id, unit, amount in [
+                (1008, "kcal", 130),
+                (1003, "g", 3),
+                (1004, "g", 2),
+                (1005, "g", 25),
+            ]
+        ]
+        return httpx.Response(200, json=food)
+
+    mock_services(monkeypatch, handle)
+    before = db.scalar(text("SELECT count(*) FROM app.meals"))
+    estimate = (await owner.post(PHOTO, headers=PNG, content=photo)).json()
+    items = estimate["analysis"]["items"]
+    assert [f["food"] for f in items] == ["noodles", "black fungus"]
+    assert items[0]["detail"]["dish_name"] == "Noodle soup"
+    first = await owner.post(RESOLVE, json={"items": items})
+    assert first.status_code == 200, first.text
+    assert [r["source"] for r in first.json()] == ["usda", "review"]
+    assert first.json()[1]["draft"] is None
+    second = await owner.post(RESOLVE + "_and_nutrition", json={"items": items})
+    draft = second.json()[1]
+    assert draft["source"] == "ai" and draft["item"] is None
+    assert draft["draft"]["estimate"]["assumptions"] == "Rehydrated and boiled"
+    assert db.scalar(text("SELECT count(*) FROM app.meals")) == before
+    saved = await owner.post(
+        BASE + "?dataset=demo",
+        json=dict(
+            consumed_at="2025-04-20T12:00:00Z",
+            zone="UTC",
+            meal_type="lunch",
+            items=[first.json()[0]["item"]],
+            estimation=estimate,
+        ),
+    )
+    assert saved.status_code == 201, saved.text
+    calls.clear()
+    items[0].update(low_g=120, high_g=180)
+    again = await owner.post(RESOLVE, json={"items": items[:1]})
+    assert again.json()[0]["source"] == "library"
+    assert float(again.json()[0]["item"]["confirmed_weight_g"]) == 150
+    assert not calls
+    db.execute(text("SET CONSTRAINTS ALL IMMEDIATE"))
+
+
+@pytest.mark.parametrize(
+    "query,description",
+    [
+        ("cooked bean curd skin", "Potatoes boiled cooked in skin"),
+        ("black fungus cooked", "Beans black cooked"),
+        ("enoki cooked", "Enoki dried"),
+        ("cooked noodles", "Noodles raw"),
+        ("cooked beef", "Beef noodle soup cooked"),
+        ("whipped cream", "Ice cream whipped"),
+    ],
+)
+async def test_bad_matches_filtered(query, description):
+    from app.meals.matching import compatible
+
+    assert not compatible(query, description)
+
+
+async def test_failed_search_and_provider_fail_closed(owner, monkeypatch):
+    from app.meals import resolution
+
+    monkeypatch.setattr(resolution, "library", lambda: {})
+    mock_services(monkeypatch, lambda req: httpx.Response(429))
+    result = await owner.post(
+        RESOLVE + "_and_nutrition",
+        json={"items": [dict(food="toast", low_g=20, high_g=40, alternatives=[])]},
+    )
+    assert result.json() == [dict(source="review", item=None, draft=None)]
+
+
+async def test_multiple_dish_representations_keep_one_basis():
+    from app.vision.schemas import parse_photo
+
+    dishes = [
+        dict(name="Noodle soup", basis="whole", ingredients=[ingredient("soup")]),
+        dict(
+            name="Soup, noodle",
+            basis="ingredients",
+            ingredients=[ingredient("noodles"), ingredient("broth")],
+        ),
+        dict(name="Tea", basis="whole", ingredients=[ingredient("tea")]),
+    ]
+    result = parse_photo(json.dumps(dict(dishes=dishes, uncertainties=[])))
+    assert [item.food for item in result.items] == ["noodles", "broth", "tea"]
+    assert [item.detail.basis for item in result.items] == ["ingredients", "ingredients", "whole"]
+
+
+async def test_aliases_keep_preparation():
+    from app.meals.matching import compatible
+
+    assert compatible("cooked black fungus", "Wood ear mushrooms boiled")
+    assert compatible("bean curd skin cooked", "Yuba steamed")
+    assert compatible("enoki mushrooms cooked", "Enokitake cooked")
+    assert compatible("Napa cabbage boiled", "Cabbage, Chinese (pe-tsai), cooked, boiled")
+
+
+async def test_vision_schema_limit_diagnostic_is_sanitized(owner, photo, monkeypatch):
+    mock_services(
+        monkeypatch,
+        lambda req: httpx.Response(
+            400, json={"error": {"message": "Schema produces too many states: sensitive value"}}
+        ),
+    )
+    result = await owner.post(PHOTO, headers=PNG, content=photo)
+    assert result.status_code == 502
+    assert result.json() == {"detail": "Vision schema too complex"}

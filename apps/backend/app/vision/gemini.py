@@ -4,8 +4,41 @@ from typing import Any
 
 import httpx
 
-from app.vision.base import PROMPT, nutrition_prompt
-from app.vision.schemas import NutritionEstimate, Recognition, Suggestions
+from app.vision.base import PROMPT, RANK_PROMPT, batch_prompt, nutrition_prompt
+from app.vision.schemas import (
+    BatchEstimates,
+    DishPhoto,
+    NutritionEstimate,
+    Ranking,
+    Recognition,
+    parse_photo,
+)
+
+# Gemini expands bounded arrays into grammar states. Nested dish and ingredient
+# limits can exhaust that budget before the model even sees the image.
+_LOCAL_CONSTRAINTS = {
+    "minItems",
+    "maxItems",
+    "minLength",
+    "maxLength",
+    "minimum",
+    "maximum",
+    "exclusiveMinimum",
+    "exclusiveMaximum",
+}
+
+
+def generation_schema(value: Any) -> Any:
+    """Keep required fields, types, references and enums. Pydantic enforces bounds."""
+    if isinstance(value, list):
+        return [generation_schema(item) for item in value]
+    if isinstance(value, dict):
+        return {
+            key: generation_schema(item)
+            for key, item in value.items()
+            if key not in _LOCAL_CONSTRAINTS
+        }
+    return value
 
 
 @dataclass
@@ -18,8 +51,18 @@ class Gemini:
     def recognize(self, photo: bytes) -> Recognition:
         inline = {"mimeType": "image/jpeg", "data": base64.b64encode(photo).decode()}
         parts = [{"text": PROMPT}, {"inlineData": inline}]
-        text, version = self._generate(parts, Suggestions.model_json_schema())
-        return Recognition(suggestions=Suggestions.model_validate_json(text), model_version=version)
+        text, version = self._generate(parts, DishPhoto.model_json_schema())
+        return Recognition(suggestions=parse_photo(text), model_version=version)
+
+    def estimate_batch(self, foods: dict[int, str]) -> BatchEstimates:
+        text, _ = self._generate(
+            [{"text": batch_prompt(foods)}], BatchEstimates.model_json_schema()
+        )
+        return BatchEstimates.model_validate_json(text)
+
+    def rank(self, candidates: str) -> Ranking:
+        text, _ = self._generate([{"text": RANK_PROMPT + candidates}], Ranking.model_json_schema())
+        return Ranking.model_validate_json(text)
 
     def estimate_nutrition(self, food: str) -> NutritionEstimate:
         text, _ = self._generate(
@@ -36,7 +79,7 @@ class Gemini:
                     "contents": [{"parts": parts}],
                     "generationConfig": {
                         "responseMimeType": "application/json",
-                        "responseJsonSchema": schema,
+                        "responseJsonSchema": generation_schema(schema),
                     },
                 },
             )

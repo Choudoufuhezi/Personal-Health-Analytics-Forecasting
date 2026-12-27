@@ -6,8 +6,15 @@ from typing import Any
 
 import httpx
 
-from app.vision.base import PROMPT, nutrition_prompt
-from app.vision.schemas import NutritionEstimate, Recognition, Suggestions
+from app.vision.base import PROMPT, RANK_PROMPT, batch_prompt, nutrition_prompt
+from app.vision.schemas import (
+    BatchEstimates,
+    DishPhoto,
+    NutritionEstimate,
+    Ranking,
+    Recognition,
+    parse_photo,
+)
 
 
 @dataclass
@@ -23,8 +30,20 @@ class OpenAICompatible:
             {"type": "text", "text": PROMPT},
             {"type": "image_url", "image_url": {"url": image}},
         ]
-        text, version = self._generate(content, Suggestions.model_json_schema())
-        return Recognition(suggestions=Suggestions.model_validate_json(text), model_version=version)
+        text, version = self._generate(content, DishPhoto.model_json_schema())
+        return Recognition(suggestions=parse_photo(text), model_version=version)
+
+    def estimate_batch(self, foods: dict[int, str]) -> BatchEstimates:
+        text, _ = self._generate(
+            [{"type": "text", "text": batch_prompt(foods)}], BatchEstimates.model_json_schema()
+        )
+        return BatchEstimates.model_validate_json(text)
+
+    def rank(self, candidates: str) -> Ranking:
+        text, _ = self._generate(
+            [{"type": "text", "text": RANK_PROMPT + candidates}], Ranking.model_json_schema()
+        )
+        return Ranking.model_validate_json(text)
 
     def estimate_nutrition(self, food: str) -> NutritionEstimate:
         text, _ = self._generate(

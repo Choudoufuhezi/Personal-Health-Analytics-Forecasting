@@ -15,10 +15,11 @@ from starlette.concurrency import run_in_threadpool
 
 from app import google_auth
 from app.meal_providers import MAX_PHOTO_BYTES, food_details, portion, prepare_photo, search
+from app.meals.matching import compatible, normalize
 from app.meals.models import Amounts, Estimation, Input, MealItem
+from app.meals.resolution import Batch, NutritionDraft, Resolution, resolve
 from app.vision.base import VisionProvider
 from app.vision.factory import ConfigurationError, get_vision_provider
-from app.vision.schemas import NutritionEstimate
 
 
 def require_owner(request: Request, dataset: Literal["personal"]) -> None:
@@ -39,14 +40,6 @@ class Destination(BaseModel):
 
 class SearchInput(Input):
     query: str = Field(min_length=1, max_length=120)
-
-
-class NutritionDraft(BaseModel):
-    provider: str
-    model: str
-    estimated_at: datetime
-    food_name: str
-    estimate: NutritionEstimate
 
 
 class Match(BaseModel):
@@ -87,6 +80,11 @@ def upstream(service: str) -> Iterator[None]:
     except httpx.TimeoutException:
         raise HTTPException(504, f"{service} timed out") from None
     except httpx.HTTPStatusError as error:
+        if service == "Vision" and error.response.status_code == 400:
+            # Return only a fixed diagnostic, never the upstream response body.
+            rejection = error.response.text.casefold()
+            if "schema" in rejection and "too many states" in rejection:
+                raise HTTPException(502, "Vision schema too complex") from None
         if error.response.status_code == 429:
             raise HTTPException(429, f"{service} rate limit reached. Try later.") from None
         raise HTTPException(502, f"{service} rejected the request") from None
@@ -165,7 +163,11 @@ def estimate_food(data: SearchInput, consent: Literal["nutrition"]) -> Nutrition
 def search_food(data: SearchInput, consent: Literal["usda"]) -> list[Match]:
     """Look up a reviewed term. Do not automatically select the first match."""
     with upstream("USDA"), usda_client() as client:
-        return [Match(fdc_id=i, food_name=name) for i, name in search(client, data.query)]
+        return [
+            Match(fdc_id=i, food_name=name)
+            for i, name in search(client, normalize(data.query))
+            if compatible(data.query, name, automatic=False)
+        ]
 
 
 @router.post("/foods/preview")
@@ -192,3 +194,12 @@ def preview_food(data: Selection, consent: Literal["usda"]) -> Preview:
                 fat_g=scaled["fat_g"],
             ),
         )
+
+
+@router.post("/foods/resolve")
+def resolve_foods(
+    data: Batch, consent: Literal["matching", "matching_and_nutrition"]
+) -> list[Resolution]:
+    """Use only food descriptions for matching. Nutrition estimates require explicit opt-in."""
+    with usda_client() as client:
+        return resolve(data.items, client, provider(), consent == "matching_and_nutrition")

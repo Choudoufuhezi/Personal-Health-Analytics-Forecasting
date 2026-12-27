@@ -30,12 +30,12 @@ interface Props {
 export function FoodReview({ row, vision, position, photoNumber, repeatOf, update, remove }: Props) {
   const { suggestion, item } = row
   const options = suggestion ? [suggestion, ...suggestion.alternatives] : []
-  const initial = options.length === 1 ? suggestion : undefined
+  const initial = options.find((option) => option.food === row.answer) ?? suggestion
   const [separate, setSeparate] = useState(false)
   const [serving, setServing] = useState('')
   const [choice, setChoice] = useState<Candidate | undefined>(initial)
   const [query, setQuery] = useState(initial?.food ?? '')
-  const [grams, setGrams] = useState('')
+  const [grams, setGrams] = useState(initial ? String((initial.low_g + initial.high_g) / 2 * (row.factor ?? 1)) : '')
   const [matches, setMatches] = useState<Match[]>()
   const [selected, setSelected] = useState<Match>()
   const [searched, setSearched] = useState(false)
@@ -94,9 +94,9 @@ export function FoodReview({ row, vision, position, photoNumber, repeatOf, updat
 
   return (
     <article className="food-row">
-      {photoNumber > 0 && <small>Photo {photoNumber} ? Food {position}</small>}
+      {photoNumber > 0 && <small>Photo {photoNumber} · Food {position}</small>}
       <div className="split">
-        <strong>{item?.food_name ?? suggestion?.food ?? 'Food ' + position}</strong>
+        <strong>{item?.food_name ?? initial?.food ?? 'Food ' + position}</strong>
         <div className="flex gap-1">
           {item && (
             <button
@@ -142,7 +142,9 @@ export function FoodReview({ row, vision, position, photoNumber, repeatOf, updat
             <p role="alert">Enter 0.01–10,000 g, up to two decimals.</p>
           )}
         </div>
-        {gramsValid(item.confirmed_weight_g) && (
+        {item.ai_nutrition && <p>{item.ai_nutrition.assumptions}</p>}
+        {item.fdc_id && <small>{row.fromLibrary ? 'Recently confirmed' : 'USDA'} · FDC {item.fdc_id}</small>}
+        {!suggestion?.detail && gramsValid(item.confirmed_weight_g) && (
           <div className="flex gap-2 flex-wrap mt-3">
             {[0.5, 1].map((fraction) => {
               const base = serving || item.confirmed_weight_g
@@ -171,7 +173,7 @@ export function FoodReview({ row, vision, position, photoNumber, repeatOf, updat
         </div>
       ) : (
         <fieldset disabled={busy}>
-          {options.length > 1 && (
+          {!suggestion?.detail && options.length > 1 && (
             <>
               <p>Which food is this? Choose one or enter another food.</p>
               <div className="food-options">
@@ -253,8 +255,8 @@ export function FoodReview({ row, vision, position, photoNumber, repeatOf, updat
           {draft && (
             <div className="meal-notice" role="status">
               <strong>AI estimate for {draft.food_name} per 100 g</strong>
-              <p>{draft.estimate.energy_kcal_100g} kcal ? {draft.estimate.protein_g_100g} g protein ?{' '}
-                {draft.estimate.carbohydrate_g_100g} g carbs ? {draft.estimate.fat_g_100g} g fat</p>
+              <p>{draft.estimate.energy_kcal_100g} kcal · {draft.estimate.protein_g_100g} g protein ·{' '}
+                {draft.estimate.carbohydrate_g_100g} g carbs · {draft.estimate.fat_g_100g} g fat</p>
               <p>{draft.estimate.assumptions}</p>
               <p>Unverified. Check the preparation and portion before accepting.</p>
               <button type="button" onClick={() => setDraft(undefined)}>Discard estimate</button>

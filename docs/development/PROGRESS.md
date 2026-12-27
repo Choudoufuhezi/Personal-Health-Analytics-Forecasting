@@ -1,5 +1,15 @@
 # Development progress
 
+## Gemini structured output repair
+
+Gemini rejected the nested dish schema with HTTP 400 before recognition. The adapter now sends a compact generation schema and validates all response bounds locally. A synthetic blank JPEG reproduced the original state limit and returned zero items with the fix. The dashboard distinguishes this failure from food lookup errors. No personal photo was used for this check.
+
+## Milestone 2.10 - Dish review and nutrition matching
+
+[Meal logging](DASHBOARD.md#log-a-meal) groups each photo into dishes and keeps component editing optional. [Batch resolution](../api/MEALS.md#dish-review-and-batch-resolution) reuses recent confirmed USDA matches, filters incompatible foods and offers opt-in AI nutrition drafts. The existing analysis JSON and portion links retain the original suggestions. No migration is required.
+
+The two-question limit applies to food identity suggestions. Duplicate portions, missing matches and invalid weights can still require attention. Ingredient grouping, portion ranges and the 50 kcal priority threshold are heuristics. Alias coverage is limited. Similar descriptions can still produce false matches and differently named repeats may be missed. Fictional fixtures cover matching, consent, portions and persistence. Real-world match accuracy, review time, model costs and mobile usability remain to be measured.
+
 ## Forecast evaluation dashboard
 
 [Accuracy](../analytics/FORECASTING.md#accuracy-dashboard) compares immutable Personal forecasts against the latest measured targets. It includes matched comparisons, individual errors, interval coverage when available, and a fictional walk-forward demonstration. The complete history for one horizon currently loads in one response. Personal interval calibration and automatic model selection remain outside this release.

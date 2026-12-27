@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { amount, confirmEstimate, gramsValid, localTime, photoProblem, type Item } from './meals'
+import { describe, expect, it, vi } from 'vitest'
+import { amount, confirmEstimate, gramsValid, localTime, mealRequest, photoProblem, type Item } from './meals'
 
 const food: Item = {
   nutrition_source: 'usda',
@@ -47,4 +47,18 @@ describe('meal review', () => {
     expect(check('image/jpeg', 0)).toBeTruthy()
     expect(check('image/svg+xml', 100)).toBeTruthy()
   })
+})
+
+
+it('distinguishes rejected vision formats without displaying upstream details', async () => {
+  vi.stubGlobal('window', { location: { origin: 'http://localhost' } })
+  vi.stubGlobal('fetch', vi.fn()
+    .mockResolvedValueOnce(Response.json({ detail: 'Vision schema too complex' }, { status: 502 }))
+    .mockResolvedValueOnce(new Response('private upstream message', { status: 502 })))
+  try {
+    await expect(mealRequest('/analyze?consent=vision')).rejects.toThrow('Changing the photo will not help')
+    await expect(mealRequest('/analyze?consent=vision')).rejects.toThrow('Photo analysis failed before nutrition lookup')
+  } finally {
+    vi.unstubAllGlobals()
+  }
 })

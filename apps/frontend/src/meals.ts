@@ -1,5 +1,14 @@
 export type Candidate = { food: string; low_g: number; high_g: number }
-export type Suggestion = Candidate & { alternatives: Candidate[] }
+export type DishLink = {
+  dish_index: number
+  dish_name: string
+  basis: 'whole' | 'ingredients'
+  canonical_name: string
+  preparation: string
+  search_terms: string[]
+  impact_kcal: number
+}
+export type Suggestion = Candidate & { alternatives: Candidate[]; detail?: DishLink | null }
 export type Vision = { destination: string; provider: string; model: string }
 export interface Estimate {
   provider: string
@@ -103,6 +112,13 @@ export async function mealRequest<T>(path: string, options: RequestInit = {}): P
     ...options,
   })
   if (!response.ok) {
+    if (response.status === 502 && path.startsWith('/analyze')) {
+      const failure = await response.json().catch(() => null)
+      if (failure?.detail === 'Vision schema too complex') {
+        throw new Error('The model rejected the app’s response format. Changing the photo will not help.')
+      }
+      throw new Error('Photo analysis failed before nutrition lookup. Retry or add foods manually.')
+    }
     const errors: Record<number, string> = {
       401: 'Your session expired. Sign in again.',
       403: 'Access denied. Use the local dashboard.',

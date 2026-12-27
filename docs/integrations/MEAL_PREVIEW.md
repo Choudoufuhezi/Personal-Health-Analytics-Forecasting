@@ -49,11 +49,11 @@ Pop-Location
 
 ## Recognition contract
 
-Each item has food, low_g, high_g and a required alternatives array. Both providers use the same schema. An empty array means no extra choice. Up to two distinct alternatives may each specify a food and an independent gram range. The model decides when the visual evidence is ambiguous. It may still miss a plausible alternative. The report keeps the full analysis alongside the reviewed items and confirmed weights.
+Each item has food, low_g, high_g and a required alternatives array. Both providers now request dish groups. The adapter emits one row per counted portion, with dish metadata in detail. The CLI continues to review these rows individually. An empty array means no extra choice. Up to two distinct alternatives may each specify a food and an independent gram range. The model decides when the visual evidence is ambiguous. It may still miss a plausible alternative. The report keeps the full analysis alongside the reviewed items and confirmed weights.
 
 ## Planned USDA nutrient cache
 
-Deferred until after meal logging. Cache nutrient details per 100 g locally by FoodData Central ID after the user selects a food. Keep the retrieval time, units and missing values. Reuse fresh entries across meals and refresh expired entries without changing previously confirmed meals.
+The dashboard already [reuses confirmed matches](../api/MEALS.md#dish-review-and-batch-resolution) from recent Personal meal snapshots. A separate cache for arbitrary ID lookups remains planned. Cache nutrient details per 100 g locally by FoodData Central ID after the user selects a food. Keep the retrieval time, units and missing values. Reuse fresh entries across meals and refresh expired entries without changing previously confirmed meals.
 
 Verify that a repeated selection skips the detail request, different IDs stay separate and failed requests never replace valid data. Food search, photos and personal portions remain outside this cache.
 

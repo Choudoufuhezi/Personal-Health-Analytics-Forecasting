@@ -103,3 +103,28 @@ def test_reject_unusable_reply(monkeypatch, reason, refusal, content):
     )
     with pytest.raises(ValueError):
         get_vision_provider(LOCAL).recognize(b"abc")
+
+
+def test_gemini_wire_schema_stays_compact_but_response_bounds_are_enforced(monkeypatch):
+    from pydantic import ValidationError
+
+    provider = get_vision_provider({"GEMINI_MODEL": "gemini-test", "GEMINI_API_KEY": "fake"})
+
+    def handle(request):
+        schema = json.loads(request.content)["generationConfig"]["responseJsonSchema"]
+        assert schema["properties"]["dishes"]["items"]["$ref"] == "#/$defs/Dish"
+        assert schema["$defs"]["Dish"]["properties"]["basis"]["enum"] == ["whole", "ingredients"]
+        assert "low_g" in schema["$defs"]["Ingredient"]["required"]
+        # Array bounds in the nested grammar caused a real HTTP 400 on Gemini.
+        for key in ("maxItems", "minItems", "minimum", "maximum", "exclusiveMinimum", "maxLength"):
+            assert f'"{key}"' not in json.dumps(schema)
+        data = {"dishes": [], "uncertainties": ["test"] * 21}
+        candidate = {"finishReason": "STOP", "content": {"parts": [{"text": json.dumps(data)}]}}
+        return httpx.Response(200, json={"candidates": [candidate]})
+
+    client = httpx.Client
+    monkeypatch.setattr(
+        httpx, "Client", lambda **kw: client(transport=httpx.MockTransport(handle), **kw)
+    )
+    with pytest.raises(ValidationError, match="uncertainties"):
+        provider.recognize(b"fixture")

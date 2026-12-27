@@ -4,6 +4,8 @@ import { CheckCircle2, ChevronDown, Plus, Utensils, X } from 'lucide-react'
 import { dateLabel, number, read } from './health'
 import { MealDayReview } from './MealDayReview'
 import { FoodReview } from './FoodReview'
+import { DishReview } from './DishReview'
+import { groupDishes, questions, resolveRows } from './dishGroups'
 import { MealPhotos } from './MealPhotos'
 import { addPhotos, mealSnapshot, possibleRepeat, type FoodRow, type MealPhoto } from './mealSession'
 import {
@@ -23,6 +25,7 @@ import './meals.css'
 function MealDialog({ close, saved }: { close: () => void; saved: (receipt: Receipt) => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [photos, setPhotos] = useState<MealPhoto[]>([])
+  const [fallback, setFallback] = useState(false)
   const [active, setActive] = useState<string>()
   const [rows, setRows] = useState<FoodRow[]>([])
   const [error, setError] = useState('')
@@ -113,9 +116,17 @@ function MealDialog({ close, saved }: { close: () => void; saved: (receipt: Rece
             headers: { 'Content-Type': photo.file.type },
             signal: request.signal,
           })
-          const added = result.analysis.items.map((suggestion, index) => ({
+          let added: FoodRow[] = result.analysis.items.map((suggestion, index) => ({
             id: crypto.randomUUID(), photoId: photo.id, suggestion, index,
           }))
+          if (added.length && added.every((row) => row.suggestion?.detail)) {
+            try {
+              added = await resolveRows(added, fallback, request.signal)
+            } catch (e) {
+              if (request.signal.aborted) break
+              setError('Photo recognized. Automatic matching failed. ' + message(e))
+            }
+          }
           patch(photo.id, { estimate: result })
           setRows((current) => [...current, ...added])
         } catch (e) {
@@ -128,9 +139,45 @@ function MealDialog({ close, saved }: { close: () => void; saved: (receipt: Rece
     }
   }
 
+  const dishes = groupDishes(rows)
+  const prompts = questions(rows)
+  const repeat = dishes.some((dish) => dish.repeat)
+  const unmatched = rows.filter((row) => row.suggestion?.detail && !row.item && !row.editing)
+  const photosReady = photos.length > 0 && photos.every((p) => p.estimate?.analysis.items.length)
+  function replaceRows(original: FoodRow[], next: FoodRow[]) {
+    const changed = new Map(next.map((r) => [r.id, r]))
+    const before = new Map(original.map((r) => [r.id, r]))
+    setRows((current) => current.flatMap((r) => {
+      if (before.get(r.id) !== r) return [r]
+      const replacement = changed.get(r.id)
+      return replacement ? [replacement] : []
+    }))
+  }
+
+  async function rematch(targets: FoodRow[], allowAI: boolean, answer?: string) {
+    if (busy) return
+    const request = new AbortController()
+    controller.current = request
+    setBusy('analysis')
+    setError('')
+    try {
+      for (let i = 0; i < targets.length; i += 20) {
+        const batch = targets.slice(i, i + 20)
+        const input = answer === undefined ? batch : batch.map((r) => ({ ...r, answer }))
+        const resolved = await resolveRows(input, allowAI, request.signal)
+        replaceRows(batch, resolved)
+        if (resolved.some((r) => !r.item)) setError('Some foods still need review. Edit or remove them below.')
+      }
+    } catch (e) {
+      if (!request.signal.aborted) setError(message(e))
+    } finally {
+      setBusy(undefined)
+    }
+  }
+
   const items = rows.flatMap((row) => (row.item ? [row.item] : []))
   const ready =
-    photos.every((p) => p.estimate) && rows.length <= 100 &&
+    !repeat && photos.every((p) => p.estimate) && rows.length <= 100 &&
     items.length > 0 &&
     items.length === rows.length &&
     items.every((i) => gramsValid(i.confirmed_weight_g))
@@ -180,46 +227,68 @@ function MealDialog({ close, saved }: { close: () => void; saved: (receipt: Rece
       )}
       <div hidden={discard}>
         <fieldset className="meal-body" disabled={!!busy}>
-          <div className="meal-fields">
-            <label>
-              Meal
-              <select value={type} onChange={(e) => setType(e.target.value)}>
-                {['Breakfast', 'Lunch', 'Dinner', 'Snack', 'Other'].map((name) => (
-                  <option key={name} value={name.toLowerCase()}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Date and time
-              <input
-                type="datetime-local"
-                required
-                value={when}
-                onChange={(e) => setWhen(e.target.value)}
-              />
-            </label>
-          </div>
-          {zone && <small>{zone}</small>}
+          <details key={photosReady ? 'time' : 'choose-time'} open={!photosReady}>
+            <summary>{photosReady ? type + ' · ' + when.replace('T', ' ') : 'Meal & time'} <ChevronDown size={16} /></summary>
+            <div className="meal-fields">
+              <label>
+                Meal
+                <select value={type} onChange={(e) => setType(e.target.value)}>
+                  {['Breakfast', 'Lunch', 'Dinner', 'Snack', 'Other'].map((name) => (
+                    <option key={name} value={name.toLowerCase()}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Date and time
+                <input
+                  type="datetime-local"
+                  required
+                  value={when}
+                  onChange={(e) => setWhen(e.target.value)}
+                />
+              </label>
+            </div>
+            {zone && <small>{zone}</small>}
+          </details>
           {profile.isError && (
             <div role="alert">
               Could not load your time zone. <button onClick={() => profile.refetch()}>Retry</button>
             </div>
           )}
-          <MealPhotos photos={photos} vision={vision.data} disabled={!!busy} active={active}
-            choose={choose} remove={removePhoto} analyze={analyze} />
+          <details key={photosReady ? 'done' : 'pending'} open={!photosReady}>
+            <summary>{photosReady ? 'Photos & analysis notes' : 'Meal photos'} <ChevronDown size={16} /></summary>
+            <MealPhotos photos={photos} vision={vision.data} disabled={!!busy} active={active}
+              fallback={fallback} setFallback={setFallback}
+              choose={choose} remove={removePhoto} analyze={analyze} />
+          </details>
           {vision.isError && <p role="alert">{message(vision.error)}</p>}
-          {photos.length > 1 && (
-            <p>Check for the same dish in different photos. Keep only the portions you ate.</p>
+          {busy === 'analysis' && <p role="status">Identifying foods and matching nutrition…</p>}
+          {photos.length > 1 && <small>Keep each portion once, even if photographed twice.</small>}
+          {!!unmatched.length && vision.data && !busy && !repeat && (
+            <div className="meal-notice">
+              <strong>{unmatched.length} without a nutrition match</strong>
+              <p>Retry USDA and send remaining food names to {vision.data.provider} for AI estimates, or edit below.</p>
+              <button className="meal-secondary" onClick={() => void rematch(unmatched, true)}>
+                Estimate unmatched foods
+              </button>
+            </div>
           )}
-          {reviewing && (
-            <p className="meal-notice">
-              Search sends food names to USDA. Preview sends the selected food ID. Your photo and grams
-              stay out of USDA requests.
-            </p>
+          {dishes.map((dish) => {
+            const index = photos.findIndex((p) => p.id === dish.rows[0].photoId)
+            return <DishReview key={dish.key} dish={dish} photo={photos[index]} photoNumber={index + 1}
+              prompts={prompts} vision={vision.data} change={(next) => replaceRows(dish.rows, next)}
+              answer={(row, choice) => {
+                if ((row.answer || row.suggestion?.food) === (choice || row.suggestion?.food)) {
+                  replaceRows([row], [{ ...row, answer: choice }])
+                } else void rematch([row], fallback, choice)
+              }} />
+          })}
+          {rows.some((r) => !r.suggestion?.detail) && (
+            <small>USDA receives food names for search and IDs for preview, never photos or grams.</small>
           )}
-          {rows.map((row, index) => (
+          {rows.map((row, index) => !row.suggestion?.detail && (
             <FoodReview
               key={row.id}
               position={index + 1}
@@ -245,10 +314,10 @@ function MealDialog({ close, saved }: { close: () => void; saved: (receipt: Rece
             {reviewing ? 'Add food' : 'Search food without a photo'}
           </button>
           {items.some((i) => i.nutrition_source === 'ai_estimated') && (
-            <p className="meal-notice">Totals include unverified AI nutrition estimates.</p>
+            <p className="meal-notice">Saving confirms unverified AI estimates. Expand foods to review assumptions.</p>
           )}
-          {items.length > 0 && items.length < rows.length && <p>Subtotal for reviewed foods only</p>}
-          {items.length > 0 && (
+          {items.length > 0 && items.length < rows.length && !repeat && <p>Subtotal for reviewed foods only</p>}
+          {items.length > 0 && !repeat && (dishes.length !== 1 || dishes[0].rows.length !== rows.length || items.length !== rows.length) && (
             <div className="meal-totals" aria-live="polite">
               {metrics.map((metric, index) => (
                 <div key={metric}>
@@ -263,7 +332,8 @@ function MealDialog({ close, saved }: { close: () => void; saved: (receipt: Rece
           {reviewing && !ready && (
             <p role="status">{photos.some((p) => !p.estimate) ? 'Analyze or remove pending photos before saving.'
               : rows.length > 100 ? 'Keep up to 100 foods in a meal.'
-              : 'Preview each portion or remove unwanted foods before saving.'}</p>
+              : repeat ? 'Check possible duplicate portions before saving.'
+              : 'Complete or remove the remaining foods before saving.'}</p>
           )}
         </fieldset>
         {error && (

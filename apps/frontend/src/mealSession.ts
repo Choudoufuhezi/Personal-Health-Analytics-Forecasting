@@ -14,6 +14,13 @@ export type FoodRow = {
   index?: number
   suggestion?: Suggestion
   item?: Item
+  baseGrams?: number
+  factor?: number
+  separate?: boolean
+  fromLibrary?: boolean
+  matchedName?: string
+  editing?: boolean
+  answer?: string
 }
 
 export function addPhotos(current: MealPhoto[], files: File[]) {

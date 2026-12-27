@@ -3,7 +3,7 @@ import { Camera, ImagePlus, X } from 'lucide-react'
 import { photoLimit, type MealPhoto } from './mealSession'
 import type { Vision } from './meals'
 
-function Thumbnail({ file, label }: { file: File; label: string }) {
+export function Thumbnail({ file, label }: { file: File; label: string }) {
   const [url, setUrl] = useState('')
   useEffect(() => {
     const src = URL.createObjectURL(file)
@@ -14,6 +14,8 @@ function Thumbnail({ file, label }: { file: File; label: string }) {
 }
 
 type Props = {
+  fallback: boolean
+  setFallback: (value: boolean) => void
   photos: MealPhoto[]
   vision?: Vision
   active?: string
@@ -23,7 +25,7 @@ type Props = {
   remove: (id: string) => void
 }
 
-export function MealPhotos({ photos, vision, active, disabled, choose, analyze, remove }: Props) {
+export function MealPhotos({ fallback, setFallback, photos, vision, active, disabled, choose, analyze, remove }: Props) {
   const input = useRef<HTMLInputElement>(null)
   const camera = useRef<HTMLInputElement>(null)
   const pending = photos.filter((p) => !p.estimate)
@@ -43,7 +45,7 @@ export function MealPhotos({ photos, vision, active, disabled, choose, analyze, 
           e.preventDefault()
           if (!disabled) choose(Array.from(e.dataTransfer.files))
         }}>
-        <strong>Meal photos ? {photos.length} / {photoLimit}</strong>
+        <strong>Selected · {photos.length} / {photoLimit}</strong>
         {!!photos.length && (
           <div className="meal-thumbnails">
             {photos.map((p, i) => (
@@ -52,7 +54,7 @@ export function MealPhotos({ photos, vision, active, disabled, choose, analyze, 
                 <button aria-label={'Remove photo ' + (i + 1)} onClick={() => remove(p.id)}>
                   <X size={15} />
                 </button>
-                <small>#{i + 1} ? {active === p.id ? 'Analyzing' : p.estimate
+                <small>#{i + 1} · {active === p.id ? 'Analyzing' : p.estimate
                   ? p.estimate.analysis.items.length + ' found' : p.error ? 'Failed' : 'Ready'}</small>
               </div>
             ))}
@@ -68,20 +70,25 @@ export function MealPhotos({ photos, vision, active, disabled, choose, analyze, 
             </button>
           </div>
         )}
-        <small>JPEG or PNG ? Up to 10 MB each ? Draft lasts until you close or reload</small>
+        <small>JPEG or PNG · Up to 10 MB each · Draft lasts until you close or reload</small>
       </div>
       {photos.map((p, i) => (
         <div key={p.id}>
-          {p.error && <p role="alert">Photo {i + 1} ? {p.error}{' '}
+          {p.error && <p role="alert">Photo {i + 1} · {p.error}{' '}
             <button onClick={() => analyze([p])}>Retry photo {i + 1}</button></p>}
-          {p.estimate && !p.estimate.analysis.items.length && <p>Photo {i + 1} ? No foods detected.</p>}
-          {p.estimate?.analysis.uncertainties.map((note, n) => <p key={n}>Photo {i + 1} ? {note}</p>)}
+          {p.estimate && !p.estimate.analysis.items.length && <p>Photo {i + 1} · No foods detected.</p>}
+          {p.estimate?.analysis.uncertainties.map((note, n) => <p key={n}>Photo {i + 1} · {note}</p>)}
         </div>
       ))}
       {!!pending.length && vision && (
         <>
           <p>Only pending photos go to {vision.provider} at {vision.destination} ({vision.model}).
-            Metadata is removed. Visible details are shared. One request per photo. Charges may apply.</p>
+            Metadata is removed. Visible details are shared. Matching sends food names and IDs to USDA
+            and may send candidate descriptions to {vision.provider}. Charges may apply.</p>
+          <label className="meal-opt-in">
+            <input type="checkbox" checked={fallback} onChange={(e) => setFallback(e.target.checked)} />
+            Estimate missing nutrition with {vision.provider} for this meal
+          </label>
           <button className="primary w-full mt-3" onClick={() => analyze(pending)}>
             {active ? 'Analyzing photo ' + (photos.findIndex((p) => p.id === active) + 1)
               : 'Analyze ' + pending.length + (pending.length === 1 ? ' photo' : ' photos')}
